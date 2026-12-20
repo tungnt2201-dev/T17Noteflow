@@ -1,0 +1,22 @@
+{
+ "ex_start": {"text": "Title=Bài đầu tiên\nComposer=T17\nKey=C major\nTime=4/4\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |", "labels": []},
+ "ex_header": {"text": "Title=Bài 1 — Gam Rê trưởng\nSubtitle=Luyện nhịp 4/4\nComposer=T17\nTempo=80\nKey=D major\nTime=4/4\n\n| D4 E4 F4 G4 | A4 B4 C5 D5 |", "labels": []},
+ "ex_pitch": {"text": "Key=C major\nTime=4/4\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |", "labels": ["name"]},
+ "ex_bass": {"text": "Key=C major\nTime=4/4\nClef=bass\n\n| C2 D2 E2 F2 | G2 A2 B2 C3 |", "labels": ["name"]},
+ "ex_dur": {"text": "Key=C major\nTime=4/4\n\n| 4C5 | 2C5 2D5 | 1.5E5 0.5F5 2G5 | 0.5C5 0.5D5 0.25E5 0.25F5 0.25G5 0.25A5 2B4 |", "labels": ["raw"]},
+ "ex_keys": {"text": "Key=F major\nTime=4/4\n\n| F4 G4 A4 Bb4 | C5 D5 E5 F5 |", "labels": []},
+ "ex_acc": {"text": "Key=D major\nTime=4/4\n\n| D4 F4 F#4 Fn4 | C5 Cn5 C5 C#5 | Bb4 B4 Bb4 Bn4 |", "labels": ["raw", "name"]},
+ "ex_rest": {"text": "Key=C major\nTime=4/4\n\n| C5 D5 Rh | 0.5C5 0.5R Rq Rh | 4R | E5 1.5R 0.5C5 Rq |", "labels": ["raw"]},
+ "ex_pickup": {"text": "Key=C major\nTime=4/4\n\nG4 | C5 2C5 D5 | E5 1.5D5 0.5C5 D5 | 4C5 |", "labels": []},
+ "ex_overflow": {"text": "Key=C major\nTime=4/4\n\n| C5 D5 E5 3F5 |", "labels": []},
+ "ex_time": {"text": "Key=G major\nTime=6/8\n\n| 0.5G4 0.5A4 0.5B4 0.5C5 0.5D5 0.5E5 | 1.5D5 1.5G4 |", "labels": []},
+ "ex_beam": {"text": "Key=C major\nTime=4/4\n\n| 0.5C5 0.5D5 0.5E5 0.5F5 G5 0.5A5 0.5B4 | 0.5C5-0.5D5-0.5E5-0.5F5-0.5G5-0.5A5 G5 | 0.25C5-0.25D5-0.25E5-0.25F5 0.5G5-0.5A5 2B4 |", "labels": []},
+ "ex_tie": {"text": "Key=C major\nTime=4/4\n\n| 2E5~ 2E5 | C5 D5 2E5~ | 1.5E5~ 0.5E5 2D5 |", "labels": []},
+ "ex_slur": {"text": "Key=C major\nTime=4/4\n\n| (C5 D5 E5 F5) | (G5 F5 0.5E5 0.5D5 C5) | (0.5C5-0.5D5 (E5 F5) G5) | (2C5 D5 E5 | 4G5) |", "labels": []},
+ "ex_tuplet": {"text": "Key=C major\nTime=4/4\n\n| C5_D5_E5 2F5 | 0.5G5_0.5A5_0.5B4 C5 2D5 | 0.25C5_0.25D5_0.25E5 0.25F5_0.25G5_0.25A5 B4 2C5 | 0.25C5_0.25D5_0.25E5_0.25F5_0.25G5 A5 2Rh | 0.5G5_0.5A5_0.5R B4 2C5 |", "labels": []},
+ "ex_break_sl": {"text": "Key=C major\nTime=4/4\n\n| C5 D5 E5 F5 | G5 F5 E5 D5 | //\n| C5 D5 E5 F5 | G5 F5 E5 D5 | C5 E5 G5 E5 | //\n| 4C5 |", "labels": [], "mode": "manual"},
+ "ex_break_bars": {"text": "Key=C major\nTime=4/4\n\n| C5 D5 E5 F5 | G5 F5 E5 D5 | C5 D5 E5 F5 | G5 F5 E5 D5 | C5 E5 G5 E5 | 4C5 |", "labels": [], "mode": "bars", "n": 2},
+ "ex_break_notes": {"text": "Key=C major\nTime=4/4\n\n| C5 D5 E5 F5 | G5 F5 E5 D5 | 0.5C5 0.5D5 0.5E5 0.5F5 0.5G5 0.5A5 0.5B4 0.5C5 | 0.5D5 0.5E5 0.5F5 0.5G5 0.5A5 0.5B4 0.5C5 0.5D5 | C5 D5 E5 F5 | 4C5 |", "labels": [], "mode": "notes", "n": 12},
+ "ex_labels": {"text": "Key=D major\nTime=4/4\n\n| 0.5D4 0.5E4 F4 G4 A4 | B4 C5 2D5 |", "labels": ["raw", "solf", "solf8"]},
+ "ex_full": {"text": "Title=Bài tập tổng hợp\nSubtitle=Ví dụ dùng đủ các ký hiệu\nComposer=T17\nTempo=84\nKey=D major\nTime=4/4\n\nA4 | (D5 0.5E5 0.5F5 G5 F5) | 0.5E5-0.5D5-0.5E5-0.5F5 2G5~ |\nG5 0.5F5_0.5E5_0.5D5 (E5 D5) | //\n2D5 1.5Cn5 0.5R | 4D5 |", "labels": []}
+}
