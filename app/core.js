@@ -109,13 +109,27 @@
       if (cur.events.length) { cur.end = tok ? tok.end : null; cur.style = style; bars.push(cur); }
       cur = { events: [], end: null, style: null, breakAfter: false };
     };
-    for (const tok of tokens) {
+    const slurStack = []; let pendingSlur = 0, lastNote = null;
+    const closeSlurs = n => {
+      for (let i = 0; i < n; i++) {
+        if (!slurStack.length) { warnings.push('Có dấu ")" đóng dấu luyến nhưng chưa có "(" mở'); continue; }
+        const num = slurStack.pop();
+        if (lastNote) (lastNote.slurStop ||= []).push(num);
+      }
+    };
+    for (let tok of tokens) {
       if (tok.t === "|") { closeBar(tok, null); continue; }
       if (tok.t === "||") { closeBar(tok, "light-light"); continue; }
       if (tok.t === "//") {
         if (cur.events.length) cur.breakAfter = true; else if (bars.length) bars[bars.length - 1].breakAfter = true;
         continue;
       }
+      // ( and ) around notes open and close a slur: (b4 c4 d4)
+      const pm = tok.t.match(/^(\(*)(.*?)(\)*)$/);
+      const slurOpen = pm[1].length, slurClose = pm[3].length;
+      tok = { ...tok, t: pm[2] };
+      pendingSlur += slurOpen;
+      if (!tok.t) { closeSlurs(slurClose); continue; }
       // `_` joins notes into a tuplet (bracket + number); `-` joins them under one beam
       const isTuplet = /_(?=\d|[A-Ga-gRr])/.test(tok.t);
       const parts = tok.t.split(isTuplet ? /[-_](?=\d|[A-Ga-gRr])/ : /-(?=\d|[A-Ga-gRr])/).filter(Boolean);
@@ -131,10 +145,20 @@
           ev.tup = { actual: n, normal, first: pi === 0, last: pi === n - 1, id: gid };
           ev.nom = ev.dur; ev.dur = ev.dur * normal / n;
         }
+        if (ev.kind === "note") {
+          while (pendingSlur > 0) {
+            let num = 1; while (slurStack.includes(num)) num++;
+            slurStack.push(num); (ev.slurStart ||= []).push(num); pendingSlur--;
+          }
+          lastNote = ev;
+        }
         cur.events.push(ev);
       });
+      closeSlurs(slurClose);
     }
     closeBar(null, null);
+    if (slurStack.length) warnings.push('Có dấu "(" mở dấu luyến nhưng chưa được đóng bằng ")"');
+    if (pendingSlur > 0) warnings.push('Dấu "(" ở cuối bài không có nốt phía sau');
     if (!bars.length) return { meta, key, time, tempo, clef, measures: [], warnings, cap };
 
     // 2) fit bars to the time signature (pickup, overflow split with ties)
@@ -149,7 +173,7 @@
         measures.push({ events: bar.events.map(e => ({ ...e })), srcEnd: bar.end, style: bar.style, breakAfter: bar.breakAfter, pickup: !!bar.pickup });
         return;
       }
-      warnings.push(`Ô nhịp ${bi + 1} có ${+total.toFixed(3)} phách (nhịp ${time.beats}/${time.unit} cần ${cap}) → đã tự chia ô nhịp và nối dấu luyến`);
+      warnings.push(`Ô nhịp ${bi + 1} có ${+total.toFixed(3)} phách (nhịp ${time.beats}/${time.unit} cần ${cap}) → đã tự chia ô nhịp và nối bằng dấu nối`);
       let m = { events: [], srcEnd: null, style: null, breakAfter: false }, fill = 0;
       for (const e of bar.events) {
         if (e.tup) { // tuplets are never cut at a barline
@@ -162,6 +186,8 @@
           const room = cap - fill, take = Math.min(room, rem);
           const piece = { ...e, dur: take };
           if (e.kind === "note") { piece.tieIn = !first || e.tieIn; piece.tie = rem - take > 1e-6 ? true : e.tie; }
+          if (!first) delete piece.slurStart;
+          if (rem - take > 1e-6) delete piece.slurStop;
           m.events.push(piece); fill += take; rem -= take; first = false;
           if (eq(fill, cap)) { measures.push(m); m = { events: [], srcEnd: null, style: null, breakAfter: false }; fill = 0; }
         }
@@ -202,6 +228,8 @@
         const ds = e.tup || typeOf(e.dur) ? [e.dur] : decompose(e.dur);
         ds.forEach((d, j) => {
           const p = { ...e, dur: d, off, alter, showAcc: j === 0 ? showAcc : null };
+          if (j > 0) delete p.slurStart;
+          if (j < ds.length - 1) delete p.slurStop;
           if (e.kind === "note") {
             p.tieIn = j > 0 || e.tieIn;
             p.tieOut = j < ds.length - 1 || e.tie;
@@ -354,7 +382,8 @@
         if (p.showAcc != null) s += `<accidental>${ACC_NAME[String(p.showAcc)]}</accidental>`;
         s += tupMod(p);
         if (p.beams) for (const [l, v] of p.beams) s += `<beam number="${l}">${v}</beam>`;
-        if (p.tieIn || p.tieOut || p.tup) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}${tupBrackets(p)}</notations>`;
+        const slurs = (p.slurStop || []).map(n => `<slur type="stop" number="${n}"/>`).join("") + (p.slurStart || []).map(n => `<slur type="start" number="${n}" placement="above"/>`).join("");
+        if (p.tieIn || p.tieOut || p.tup || slurs) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}${slurs}${tupBrackets(p)}</notations>`;
         if (labels.length && !p.tieIn) labels.forEach((kind, li) => {
           const t = noteLabel(p, kind);
           if (t) s += `<lyric number="${li + 1}" placement="below"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`;

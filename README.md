@@ -31,7 +31,8 @@ Get `NoteFlowStudio.exe` from the [Releases](../../releases) page. Double-click 
 | `D4` | Quarter note D, octave 4 |
 | `0.5D4`, `0.25D4`, `2D4`, `4D4` | Duration in beats (quarter = 1); `1.5` and `3` are dotted |
 | `F#4`, `Bb4`, `Cn5`, `F##4` | Accidentals; they last to the end of the bar |
-| `D5~ D5` | Tie |
+| `2E4~ 2E4` | Tie between two notes of the same pitch |
+| `(b4 c4 d4)` | Slur over several notes: `(` stuck to the first note, `)` to the last. Can cross barlines and nest |
 | `R`, `Rw`, `Rh`, `Rq`, `Re`, `Rs`, `2R` | Rests (a number in front is the length in beats) |
 | `\|`, `\|\|` | Barline, double barline |
 | `0.5E4-0.5F4` | Beam these notes together (otherwise eighths are beamed by beat) |
