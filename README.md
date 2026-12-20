@@ -1,0 +1,56 @@
+# T17 NoteFlow Studio
+
+Type music as text and get a professionally engraved score on A4 pages, then export PDF, SVG, PNG, MusicXML or MIDI. Runs in the browser or as a single portable `.exe` on Windows 11.
+
+```
+Title=Bài 1 — D major cơ bản
+Composer=T17
+Tempo=80
+Key=D major
+Time=4/4
+
+| 0.5D4 E4 F4 G4 |
+| A4 B4 C5 D5 | //
+| 2Rq 2Rh |
+| 0.5E4-0.5F4-0.5G4-0.5A4 B4 C5 D5 |
+```
+
+## Download
+
+Get `NoteFlowStudio.exe` from the [Releases](../../releases) page. Double-click to run, nothing to install. It is unsigned, so Windows SmartScreen asks first: *More info → Run anyway*. Settings are kept in a `.storage` folder next to the exe.
+
+## Syntax
+
+| Write | Means |
+|---|---|
+| `Title=` `Subtitle=` `Composer=` `Lyricist=` | Page header |
+| `Key=D major`, `Key=F# minor` | Key signature |
+| `Time=4/4`, `6/8`, `C`, `C\|` | Time signature |
+| `Tempo=80` | Quarter = 80, printed and used for playback |
+| `Clef=bass` | Bass clef (treble by default) |
+| `D4` | Quarter note D, octave 4 |
+| `0.5D4`, `0.25D4`, `2D4`, `4D4` | Duration in beats (quarter = 1); `1.5` and `3` are dotted |
+| `F#4`, `Bb4`, `Cn5`, `F##4` | Accidentals; they last to the end of the bar |
+| `D5~ D5` | Tie |
+| `R`, `Rw`, `Rh`, `Rq`, `Re`, `Rs`, `2R` | Rests (a number in front is the length in beats) |
+| `\|`, `\|\|` | Barline, double barline |
+| `0.5E4-0.5F4` | Beam these notes together (otherwise eighths are beamed by beat) |
+| `//` | Start a new line after this bar |
+| `# …` | Comment line |
+
+A first bar that is short is engraved as a pickup; a bar that is too long is split across the barline with ties, with a warning.
+
+## How it works
+
+`app/core.js` parses the text, applies the theory rules (bar lengths, pickup, ties, accidentals per bar, beaming by beat) and writes MusicXML. [Verovio](https://www.verovio.org) engraves it to SVG with SMuFL fonts. PDF export uses jsPDF + svg2pdf with Liberation Serif embedded so Vietnamese text prints correctly.
+
+Line breaks: automatic, by `//` (click a bar in the score to toggle one), a fixed number of bars per line, or a number of notes per line (always broken at a barline).
+
+## Run and build
+
+- Web: serve the `app/` folder with any static server (for example `npx serve app`) and open it.
+- Windows exe: `./scripts/build-exe.sh` (Linux or macOS, needs Node and curl) writes `dist/NoteFlowStudio.exe`, built with [Neutralinojs](https://neutralino.js.org) using the WebView2 that ships with Windows 11. Pushing a tag like `v1.0.0` builds it on GitHub Actions and attaches it to the release.
+
+## Third-party
+
+Verovio (LGPL-3.0), jsPDF (MIT), svg2pdf.js (MIT), fflate (MIT), Neutralinojs (MIT), Liberation Serif fonts (SIL OFL 1.1).

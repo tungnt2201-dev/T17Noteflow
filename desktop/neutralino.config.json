@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
+  "applicationId": "vn.t17.noteflowstudio",
+  "version": "1.0.0",
+  "defaultMode": "window",
+  "port": 0,
+  "documentRoot": "/resources/",
+  "url": "/",
+  "enableServer": true,
+  "enableNativeAPI": true,
+  "tokenSecurity": "one-time",
+  "logging": { "enabled": false, "writeToLogFile": false },
+  "nativeAllowList": ["app.*", "os.showSaveDialog", "os.showOpenDialog", "os.open", "filesystem.readFile", "filesystem.writeFile", "filesystem.writeBinaryFile", "storage.*", "window.*", "events.*"],
+  "globalVariables": {},
+  "modes": {
+    "window": {
+      "title": "T17 NoteFlow Studio",
+      "width": 1400, "height": 900, "minWidth": 900, "minHeight": 600,
+      "center": true, "fullScreen": false, "alwaysOnTop": false,
+      "icon": "/resources/icon.png",
+      "enableInspector": false, "borderless": false, "maximize": false,
+      "hidden": false, "resizable": true, "exitProcessOnClose": false
+    }
+  },
+  "cli": {
+    "binaryName": "NoteFlowStudio",
+    "resourcesPath": "/resources/",
+    "extensionsPath": "/extensions/",
+    "clientLibrary": "/resources/js/neutralino.js",
+    "binaryVersion": "6.11.0",
+    "clientVersion": "6.11.0"
+  }
+}

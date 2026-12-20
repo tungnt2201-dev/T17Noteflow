@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T17 NoteFlow Studio</title>
+<meta name="claude:search" content="A music notation editor demo: type notes as text (key, time signature, bars, durations) and it engraves a professional score on A4 pages. Choose where lines break by clicking a bar, or by a fixed number of bars or notes per line, play it back, and export PDF, SVG, PNG, MusicXML or MIDI. Looks like a desktop score editor with a text pane beside white sheet music pages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:Liberation;src:url(fonts/LiberationSerif-Regular.ttf)}@font-face{font-family:Liberation;font-weight:bold;src:url(fonts/LiberationSerif-Bold.ttf)}@font-face{font-family:Liberation;font-style:italic;src:url(fonts/LiberationSerif-Italic.ttf)}
+:root{color-scheme:light dark;
+  --ink:light-dark(#06222e,#e6f3f8);--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#ffffff,#0b2f3e);
+  --line:light-dark(#b9d9e4,#1d4b5c);--muted:light-dark(#47697a,#93b7c5);--hot:#ff2e7e;--top:#06222e;--soft:light-dark(#eef8fb,#0f3a4b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.app{height:100vh;display:grid;grid-template-rows:auto auto 1fr auto}
+/* title bar */
+header{background:var(--top);color:#e6f3f8;display:flex;align-items:center;gap:10px;padding:8px 14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;margin-right:auto}
+.logo b{font:600 18px/1 "Space Grotesk",sans-serif;letter-spacing:-.01em}
+.logo span{color:#93b7c5;font-size:13px}
+.mark{width:30px;height:30px;border-radius:8px;background:var(--hot);display:grid;place-items:center;color:#fff;font:600 13px "Space Grotesk"}
+header button{background:#0f3a4b;border:1px solid #1d4b5c;color:#e6f3f8;border-radius:8px;padding:8px 12px;min-height:38px;font-weight:500}
+header button:hover{background:#174b5f}
+header .play{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
+.menu{position:relative}
+.menu-list{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px rgba(6,34,46,.25);padding:6px;width:290px;z-index:20;display:none}
+.menu-list.open{display:block}
+.menu-list button{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:inherit;text-align:left;padding:9px 10px;border-radius:7px;min-height:40px}
+.menu-list button:hover{background:var(--soft)}
+.menu-list small{color:var(--muted)}
+/* layout ribbon */
+.ribbon{display:flex;gap:14px;align-items:center;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px}
+.ribbon label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.ribbon select,.ribbon input{height:34px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:0 8px;font-size:14px;color:var(--ink)}
+.ribbon input[type=number]{width:64px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:6px 10px;min-height:34px;font-size:13px;color:var(--ink)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--top);color:#fff}
+:root[data-theme=dark] .seg button.on{background:var(--hot)}
+/* main */
+main{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);min-height:0}
+.side{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:none;padding:10px 6px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;min-height:44px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--hot)}
+.pane{display:none;flex:1;min-height:0;overflow:auto;padding:12px}
+.pane.on{display:flex;flex-direction:column;gap:10px}
+textarea{flex:1;min-height:260px;width:100%;resize:none;border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.6 "Cascadia Code",Consolas,"SFMono-Regular",monospace;background:var(--soft);color:var(--ink);tab-size:2}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button,.chip{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;min-height:36px;font-size:13px}
+.row button:hover{border-color:var(--hot)}
+.msg{font-size:13px;border-radius:8px;padding:8px 10px;background:var(--soft)}
+.msg.err{background:#ffe3ec;color:#8a0f3c}
+.msg.warn{background:#fff4d6;color:#6a4b00}
+:root[data-theme=dark] .msg.err{background:#4a1526;color:#ffc2d6}
+:root[data-theme=dark] .msg.warn{background:#3e3410;color:#ffe9a6}
+.msg ul{margin:4px 0 0;padding-left:18px}
+h3{font:600 15px "Space Grotesk",sans-serif;margin:6px 0 0}
+.ref{width:100%;border-collapse:collapse;font-size:13px}
+.ref td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.ref td:first-child{font-family:Consolas,monospace;white-space:nowrap;color:var(--hot);font-weight:600;padding-right:10px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;font-size:13.5px}
+.steps li i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--top);color:#fff;display:grid;place-items:center;font:600 13px "Space Grotesk"}
+.steps b{display:block;font-size:14px}
+.hint{font-size:12.5px;color:var(--muted)}
+/* desk */
+.desk{overflow:auto;min-height:0;padding:24px 16px 60px;position:relative}
+.pages{display:flex;flex-direction:column;align-items:center;gap:22px;transform-origin:top center}
+.page{background:#fff;color:#000;box-shadow:0 2px 4px rgba(6,34,46,.12),0 18px 40px rgba(6,34,46,.18);position:relative;width:min(100%,var(--pw));}
+.page svg{display:block;width:100%;height:auto}
+.page .pno{position:absolute;bottom:10px;left:0;right:0;text-align:center;font:12px "Times New Roman",serif;color:#555}
+.page g.measure{cursor:pointer}
+.page g.measure.hov g.staff>path{stroke:#2f9bc4}
+.page g.measure.hov{cursor:pointer}
+.page g.measure.brk>g.barLine path,.page g.measure.brk>g.barLine{stroke:var(--hot);fill:var(--hot)}
+.page g.note.playing,.page g.note.playing *{fill:var(--hot);stroke:var(--hot)}
+.loading{display:grid;place-items:center;height:60vh;color:var(--muted);text-align:center}
+.bar{width:260px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:10px auto}
+.bar i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s}
+.zoom{position:sticky;bottom:0;float:right;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(6,34,46,.15);z-index:5}
+.zoom button{border:0;background:none;min-width:36px;min-height:36px;border-radius:6px;font-weight:600}
+.zoom button:hover{background:var(--soft)}
+.zoom span{display:grid;place-items:center;min-width:48px;font-size:13px}
+/* status */
+footer{display:flex;gap:16px;align-items:center;padding:6px 14px;font-size:12.5px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
+footer b{color:var(--ink);font-weight:600}
+footer .tip{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%) translateY(20px);background:var(--top);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:50;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:860px){
+  body{overflow:auto}.app{height:auto;min-height:100vh}
+  main{grid-template-columns:minmax(0,1fr)}
+  .side{border-right:0;border-bottom:1px solid var(--line)}
+  textarea{min-height:220px}
+  .desk{min-height:70vh}
+  .logo span{display:none}
+}
+@media print{
+  @page{size:auto;margin:0}
+  html,body{height:auto;overflow:visible;background:#fff}
+  .app{display:block;height:auto}
+  header,.ribbon,.side,footer,.zoom,.toast{display:none!important}
+  main{display:block}.desk{overflow:visible;padding:0}
+  .pages{gap:0}.page{width:100%!important;box-shadow:none;break-after:page}
+  .page g.note.playing,.page g.note.playing *{fill:#000;stroke:#000}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo"><div class="mark">T17</div><b>NoteFlow Studio</b><span id="docName">Bài 1 — D major cơ bản</span></div>
+    <button id="btnNew" title="Bài mới (Ctrl+N)">Mới</button>
+    <button id="btnOpen" title="Mở file .txt / .nfl (Ctrl+O)">Mở…</button>
+    <button id="btnSave" title="Lưu nguồn .txt (Ctrl+S)">Lưu</button>
+    <div class="menu">
+      <button id="btnExport" aria-haspopup="true" aria-expanded="false">Xuất bản nhạc ▾</button>
+      <div class="menu-list" id="exportMenu" role="menu">
+        <button data-x="pdf"><span>PDF (vector, in ấn)</span><small>.pdf</small></button>
+        <button data-x="svg"><span>SVG từng trang</span><small>.svg</small></button>
+        <button data-x="png"><span>PNG 300 dpi</span><small>.png</small></button>
+        <button data-x="musicxml"><span>MusicXML (MuseScore, Sibelius, Dorico)</span><small>.musicxml</small></button>
+        <button data-x="midi"><span>MIDI</span><small>.mid</small></button>
+        <button data-x="zip"><span>Trọn gói tất cả</span><small>.zip</small></button>
+      </div>
+    </div>
+    <button id="btnPrint" hidden title="In (Ctrl+P)">In</button>
+    <button id="btnPlay" class="play" title="Phát / dừng (Space khi không gõ)">▶ Phát</button>
+    <input type="file" id="fileIn" accept=".txt,.nfl,.musicxml,.xml" hidden>
+  </header>
+
+  <div class="ribbon" id="ribbon">
+    <label>Xuống dòng
+      <div class="seg" id="modeSeg">
+        <button data-m="auto">Tự động</button>
+        <button data-m="manual">Theo //</button>
+        <button data-m="bars">Số ô nhịp</button>
+        <button data-m="notes">Số nốt</button>
+      </div>
+    </label>
+    <label id="nWrap">mỗi dòng <input type="number" id="nPer" min="1" max="64" value="4"></label>
+    <label>Khổ giấy
+      <select id="paper"><option value="a4">A4 dọc</option><option value="a4l">A4 ngang</option><option value="letter">Letter</option></select>
+    </label>
+    <label>Cỡ khuông
+      <select id="staff"><option value="35">Nhỏ</option><option value="42" selected>Vừa</option><option value="50">Lớn</option><option value="60">Rất lớn</option></select>
+    </label>
+    <label>Phông khắc
+      <select id="font"><option>Leipzig</option><option>Bravura</option><option>Leland</option><option>Petaluma</option><option>Gootville</option></select>
+    </label>
+    <label><input type="checkbox" id="autoBeam" checked style="width:18px;height:18px"> Tự nối đuôi theo phách</label>
+    <label>Tempo <input type="number" id="bpm" min="20" max="300" value="80"></label>
+  </div>
+
+  <main>
+    <aside class="side">
+      <div class="tabs" role="tablist">
+        <button class="on" data-tab="edit">Soạn</button>
+        <button data-tab="syntax">Cú pháp</button>
+        <button data-tab="how">Cách hoạt động</button>
+      </div>
+      <section class="pane on" id="tab-edit">
+        <div class="row">
+          <select id="sample" class="chip" aria-label="Bài mẫu"></select>
+          <button id="btnBreakHelp" title="Chèn ký hiệu xuống dòng tại con trỏ">Chèn //</button>
+          <button id="btnBar" title="Chèn vạch nhịp tại con trỏ">Chèn |</button>
+        </div>
+        <textarea id="src" spellcheck="false" aria-label="Nội dung bản nhạc"></textarea>
+        <div id="status" class="msg">Đang tải bộ khắc nhạc…</div>
+      </section>
+      <section class="pane" id="tab-syntax">
+        <h3>Phần đầu (mỗi dòng một mục)</h3>
+        <table class="ref"><tbody>
+          <tr><td>Title=…</td><td>Tên bài, in giữa đầu trang. Có thêm Subtitle=, Composer=, Lyricist=</td></tr>
+          <tr><td>Key=D major</td><td>Hóa biểu: C…B, thêm # hoặc b, major/minor. Ví dụ Bb major, F# minor</td></tr>
+          <tr><td>Time=4/4</td><td>Nhịp: 2/4, 3/4, 6/8, 2/2, C (4/4), C| (2/2)</td></tr>
+          <tr><td>Tempo=80</td><td>Nốt đen = 80, in trên ô nhịp đầu và dùng khi phát</td></tr>
+          <tr><td>Clef=bass</td><td>Khóa Fa (mặc định khóa Son)</td></tr>
+        </tbody></table>
+        <h3>Nốt và trường độ</h3>
+        <table class="ref"><tbody>
+          <tr><td>D4</td><td>Nốt Rê quãng 4, 1 phách (nốt đen)</td></tr>
+          <tr><td>0.5D4 · 0,5D4</td><td>Nốt móc đơn. 0.25 = móc kép, 2 = trắng, 4 = tròn</td></tr>
+          <tr><td>1.5D4 · 3D4</td><td>Nốt đen chấm dôi · nốt trắng chấm dôi</td></tr>
+          <tr><td>2.5D4</td><td>Trường độ lẻ tự tách thành nốt trắng nối nốt móc</td></tr>
+          <tr><td>F#4 Bb4 Cn5</td><td>Thăng, giáng, bình. Có ## và bb. Dấu hóa giữ hiệu lực đến hết ô nhịp</td></tr>
+          <tr><td>D5~ D5</td><td>Dấu nối (tie) sang nốt cùng cao độ</td></tr>
+        </tbody></table>
+        <h3>Dấu lặng</h3>
+        <table class="ref"><tbody>
+          <tr><td>R · Rq</td><td>Lặng đen. Rw tròn, Rh trắng, Re móc đơn, Rs móc kép</td></tr>
+          <tr><td>2R · 2Rq</td><td>Số đứng trước là số phách (giữ như bản cũ)</td></tr>
+        </tbody></table>
+        <h3>Ô nhịp, nối đuôi, xuống dòng</h3>
+        <table class="ref"><tbody>
+          <tr><td>|</td><td>Vạch nhịp. Ô đầu thiếu phách được hiểu là nhịp lấy đà</td></tr>
+          <tr><td>||</td><td>Vạch kép (cuối đoạn). Cuối bài tự có vạch kết</td></tr>
+          <tr><td>0.5E4-0.5F4</td><td>Dấu - nối đuôi các nốt móc thành một nhóm</td></tr>
+          <tr><td>//</td><td>Xuống dòng sau ô nhịp này. Hoặc bấm vào ô nhịp trên bản nhạc</td></tr>
+          <tr><td># ghi chú</td><td>Dòng bắt đầu bằng # bị bỏ qua</td></tr>
+        </tbody></table>
+        <p class="hint">Ô nhịp thừa phách sẽ tự chia và nối dấu luyến qua vạch nhịp, kèm cảnh báo bên dưới khung soạn.</p>
+      </section>
+      <section class="pane" id="tab-how">
+        <h3>Từ chữ đến bản nhạc</h3>
+        <ol class="steps">
+          <li><i>1</i><div><b>Đọc cú pháp</b>Tách phần đầu (Key, Time…) và các token nốt, vạch nhịp, nhóm nối đuôi, ký hiệu xuống dòng.</div></li>
+          <li><i>2</i><div><b>Áp nhạc lý</b>Kiểm tra số phách từng ô theo chỉ số nhịp, nhận nhịp lấy đà, tách trường độ lẻ thành nốt nối, tính dấu hóa theo hóa biểu và theo ô nhịp, nhóm đuôi nốt móc theo phách.</div></li>
+          <li><i>3</i><div><b>Sinh MusicXML</b>Định dạng chuẩn mà MuseScore, Sibelius, Finale, Dorico đều mở được. Vị trí xuống dòng ghi bằng new-system.</div></li>
+          <li><i>4</i><div><b>Khắc nhạc bằng Verovio</b>Thư viện khắc nhạc mã nguồn mở dùng phông SMuFL (Leipzig, Bravura…): tự giãn cách theo trường độ, căn đều dòng, đặt hướng đuôi, chia trang A4.</div></li>
+          <li><i>5</i><div><b>Xuất bản</b>SVG vector cho màn hình, PDF vector để in, PNG 300 dpi, MIDI để nghe, MusicXML để chỉnh tiếp ở phần mềm khác.</div></li>
+        </ol>
+        <h3>Đóng gói thành .exe portable</h3>
+        <p class="hint" style="font-size:13.5px;color:var(--ink)">Giao diện này là web thuần, chạy offline. Bản Windows (NoteFlowStudio.exe, khoảng 12 MB) đóng gói bằng Neutralinojs, dùng WebView2 có sẵn trong Windows 11, không cần cài đặt. Bản .exe Lưu/Mở trực tiếp vào ổ đĩa và in ra máy in (Ctrl+P).</p>
+      </section>
+    </aside>
+
+    <section class="desk" id="desk">
+      <div class="pages" id="pages">
+        <div class="loading"><div>Đang tải bộ khắc nhạc Verovio<div class="bar"><i id="loadBar"></i></div><span id="loadTxt"></span></div></div>
+      </div>
+      <div class="zoom"><button id="zOut" aria-label="Thu nhỏ">−</button><span id="zVal">100%</span><button id="zIn" aria-label="Phóng to">+</button><button id="zFit" title="Vừa chiều rộng">⤢</button></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Giọng <b id="fKey">–</b></span>
+    <span>Nhịp <b id="fTime">–</b></span>
+    <span><b id="fBars">0</b> ô nhịp</span>
+    <span><b id="fPages">0</b> trang</span>
+    <span class="tip" id="fTip">Bấm vào một ô nhịp để xuống dòng sau ô đó</span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

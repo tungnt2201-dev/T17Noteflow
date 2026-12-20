@@ -1,0 +1,340 @@
+/* NoteFlow core: text notation -> score model -> MusicXML.
+   Works in the browser (window.NoteFlowCore) and in Node (module.exports). */
+(function (root) {
+  "use strict";
+
+  const DIV = 48; // divisions per quarter note
+
+  // ---------- keys ----------
+  const MAJOR = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7 };
+  const MINOR = { A: 0, E: 1, B: 2, "F#": 3, "C#": 4, "G#": 5, "D#": 6, "A#": 7, D: -1, G: -2, C: -3, F: -4, Bb: -5, Eb: -6, Ab: -7 };
+  const SHARP_ORDER = "FCGDAEB", FLAT_ORDER = "BEADGCF";
+
+  function parseKey(str) {
+    const m = String(str || "C major").trim().match(/^([A-Ga-g])([#b]?)\s*(major|minor|maj|min|m|trưởng|thứ)?$/i);
+    if (!m) throw new Error(`Không hiểu hóa biểu "${str}" (ví dụ: D major, F# minor, Bb major)`);
+    const tonic = m[1].toUpperCase() + (m[2] || "");
+    const mode = /^(minor|min|m|thứ)$/i.test(m[3] || "") ? "minor" : "major";
+    const table = mode === "major" ? MAJOR : MINOR;
+    if (!(tonic in table)) throw new Error(`Hóa biểu "${str}" không có trong hệ thống giọng chuẩn`);
+    const fifths = table[tonic];
+    const alters = { C: 0, D: 0, E: 0, F: 0, G: 0, A: 0, B: 0 };
+    if (fifths > 0) for (let i = 0; i < fifths; i++) alters[SHARP_ORDER[i]] = 1;
+    if (fifths < 0) for (let i = 0; i < -fifths; i++) alters[FLAT_ORDER[i]] = -1;
+    return { label: `${tonic} ${mode}`, tonic, mode, fifths, alters };
+  }
+
+  function parseTime(str) {
+    const s = String(str || "4/4").trim();
+    if (/^c$/i.test(s)) return { beats: 4, unit: 4, symbol: "common" };
+    if (/^c\|$/i.test(s)) return { beats: 2, unit: 2, symbol: "cut" };
+    const m = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (!m || ![1, 2, 4, 8, 16].includes(+m[2])) throw new Error(`Chỉ số nhịp không hợp lệ: "${str}"`);
+    return { beats: +m[1], unit: +m[2] };
+  }
+
+  // ---------- durations ----------
+  // value in quarter notes -> engraved type
+  const TYPES = [
+    [6, "whole", 1], [4, "whole", 0], [3.5, "half", 2], [3, "half", 1], [2, "half", 0],
+    [1.75, "quarter", 2], [1.5, "quarter", 1], [1, "quarter", 0], [0.75, "eighth", 1], [0.5, "eighth", 0],
+    [0.375, "16th", 1], [0.25, "16th", 0], [0.1875, "32nd", 1], [0.125, "32nd", 0], [0.0625, "64th", 0]
+  ];
+  const BEAMS = { eighth: 1, "16th": 2, "32nd": 3, "64th": 4 };
+  const eq = (a, b) => Math.abs(a - b) < 1e-6;
+
+  function typeOf(d) { const t = TYPES.find(t => eq(t[0], d)); return t ? { type: t[1], dots: t[2] } : null; }
+  // split an arbitrary duration into engraveable pieces (largest first)
+  function decompose(d) {
+    const out = []; let rem = d, guard = 0;
+    while (rem > 1e-6 && guard++ < 20) {
+      const t = TYPES.find(t => t[0] <= rem + 1e-6 && t[2] === 0) || TYPES[TYPES.length - 1];
+      const exact = TYPES.find(t => eq(t[0], rem));
+      const pick = exact || t;
+      out.push(pick[0]); rem -= pick[0];
+    }
+    return out;
+  }
+
+  // ---------- tokenizer ----------
+  const HEADER_RE = /^\s*(key|time|title|composer|tempo|clef|subtitle|lyricist|arranger)\s*=\s*(.*)$/i;
+
+  function tokenize(text) {
+    const meta = {}, tokens = [];
+    let pos = 0;
+    for (const line of String(text).split("\n")) {
+      const h = line.match(HEADER_RE);
+      if (h) meta[h[1].toLowerCase()] = h[2].trim();
+      else if (!/^\s*(#|%)/.test(line)) {
+        const re = /\/\/|\|\||\||[^\s|]+/g; let m;
+        while ((m = re.exec(line))) tokens.push({ t: m[0], start: pos + m.index, end: pos + m.index + m[0].length });
+      }
+      pos += line.length + 1;
+    }
+    return { meta, tokens };
+  }
+
+  const ACC = { "#": 1, "##": 2, x: 2, b: -1, bb: -2, n: 0 };
+  const REST_CODES = { r: 1, rest: 1, rw: 4, rh: 2, rq: 1, re: 0.5, rs: 0.25 };
+  const num = s => parseFloat(String(s).replace(",", "."));
+
+  function parseEvent(raw) {
+    let s = raw, tie = false;
+    if (s.endsWith("~")) { tie = true; s = s.slice(0, -1); }
+    let m = s.match(/^(\d+(?:[.,]\d+)?)?(rest|rw|rh|rq|re|rs|r)$/i);
+    if (m) return { kind: "rest", dur: m[1] ? num(m[1]) : REST_CODES[m[2].toLowerCase()] };
+    if (/^\d+(?:[.,]\d+)?$/.test(s)) return { kind: "rest", dur: num(s) };
+    m = s.match(/^(\d+(?:[.,]\d+)?)?([A-Ga-g])(##|bb|#|b|x|n|N|B)?(\d)$/);
+    if (!m) throw new Error(`Ký hiệu không hợp lệ: "${raw}"`);
+    let acc = m[3] || null;
+    if (acc === "N") acc = "n"; if (acc === "B") acc = "b";
+    return { kind: "note", dur: m[1] ? num(m[1]) : 1, step: m[2].toUpperCase(), acc, octave: +m[4], tie };
+  }
+
+  // ---------- parse to score model ----------
+  function parse(text, opts = {}) {
+    const { meta, tokens } = tokenize(text);
+    const warnings = [];
+    const key = parseKey(meta.key || "C major");
+    const time = parseTime(meta.time || "4/4");
+    const cap = time.beats * 4 / time.unit;
+    const tempo = meta.tempo ? parseInt(meta.tempo, 10) : null;
+    const clef = /^(bass|f|khóa fa)$/i.test(meta.clef || "") ? "bass" : "treble";
+
+    // 1) source bars
+    const bars = []; let cur = { events: [], end: null, style: null, breakAfter: false };
+    let groupId = 0;
+    const closeBar = (tok, style) => {
+      if (cur.events.length) { cur.end = tok ? tok.end : null; cur.style = style; bars.push(cur); }
+      cur = { events: [], end: null, style: null, breakAfter: false };
+    };
+    for (const tok of tokens) {
+      if (tok.t === "|") { closeBar(tok, null); continue; }
+      if (tok.t === "||") { closeBar(tok, "light-light"); continue; }
+      if (tok.t === "//") {
+        if (cur.events.length) cur.breakAfter = true; else if (bars.length) bars[bars.length - 1].breakAfter = true;
+        continue;
+      }
+      const parts = tok.t.split(/-(?=\d|[A-Ga-gRr])/).filter(Boolean);
+      const gid = parts.length > 1 ? ++groupId : null;
+      for (const p of parts) {
+        const ev = parseEvent(p);
+        if (!(ev.dur > 0)) throw new Error(`Trường độ không hợp lệ: "${p}"`);
+        ev.group = gid; ev.src = [tok.start, tok.end];
+        cur.events.push(ev);
+      }
+    }
+    closeBar(null, null);
+    if (!bars.length) return { meta, key, time, tempo, clef, measures: [], warnings, cap };
+
+    // 2) fit bars to the time signature (pickup, overflow split with ties)
+    const measures = [];
+    bars.forEach((bar, bi) => {
+      const total = bar.events.reduce((a, e) => a + e.dur, 0);
+      if (eq(total, cap) || total < cap) {
+        if (total < cap - 1e-6) {
+          if (bi === 0) bar.pickup = true;
+          else if (bi < bars.length - 1) warnings.push(`Ô nhịp ${bi + 1} thiếu ${+(cap - total).toFixed(3)} phách`);
+        }
+        measures.push({ events: bar.events.map(e => ({ ...e })), srcEnd: bar.end, style: bar.style, breakAfter: bar.breakAfter, pickup: !!bar.pickup });
+        return;
+      }
+      warnings.push(`Ô nhịp ${bi + 1} có ${+total.toFixed(3)} phách (nhịp ${time.beats}/${time.unit} cần ${cap}) → đã tự chia ô nhịp và nối dấu luyến`);
+      let m = { events: [], srcEnd: null, style: null, breakAfter: false }, fill = 0;
+      for (const e of bar.events) {
+        let rem = e.dur, first = true;
+        while (rem > 1e-6) {
+          const room = cap - fill, take = Math.min(room, rem);
+          const piece = { ...e, dur: take };
+          if (e.kind === "note") { piece.tieIn = !first || e.tieIn; piece.tie = rem - take > 1e-6 ? true : e.tie; }
+          m.events.push(piece); fill += take; rem -= take; first = false;
+          if (eq(fill, cap)) { measures.push(m); m = { events: [], srcEnd: null, style: null, breakAfter: false }; fill = 0; }
+        }
+      }
+      if (m.events.length) measures.push(m);
+      const last = measures[measures.length - 1];
+      last.srcEnd = bar.end; last.style = bar.style; last.breakAfter = bar.breakAfter;
+    });
+
+    // 3) ties between consecutive notes (tie flag -> tieIn on next note of same pitch)
+    const flat = measures.flatMap(m => m.events);
+    flat.forEach((e, i) => {
+      if (e.kind === "note" && e.tie) {
+        const n = flat[i + 1];
+        if (n && n.kind === "note" && n.step === e.step && n.octave === e.octave) n.tieIn = true;
+        else { e.tie = false; warnings.push(`Dấu nối "~" sau ${e.step}${e.octave} không có nốt cùng cao độ phía sau`); }
+      }
+    });
+
+    // 4) per measure: pitch spelling, engraveable pieces, beams
+    let carryAlter = null;
+    measures.forEach((m, mi) => {
+      const state = {}; // `${step}${oct}` -> alter in force
+      const kAlt = (s) => key.alters[s];
+      const pieces = [];
+      let off = 0;
+      for (const e of m.events) {
+        let alter = null, showAcc = null;
+        if (e.kind === "note") {
+          const k = e.step + e.octave;
+          const inForce = k in state ? state[k] : kAlt(e.step);
+          if (e.tieIn && carryAlter != null) alter = carryAlter;
+          else alter = e.acc != null ? ACC[e.acc] : inForce;
+          // a tied continuation never repeats its accidental
+          if (!e.tieIn) { if (alter !== inForce) showAcc = alter; state[k] = alter; }
+          carryAlter = alter;
+        }
+        const ds = typeOf(e.dur) ? [e.dur] : decompose(e.dur);
+        ds.forEach((d, j) => {
+          const p = { ...e, dur: d, off, alter, showAcc: j === 0 ? showAcc : null };
+          if (e.kind === "note") {
+            p.tieIn = j > 0 || e.tieIn;
+            p.tieOut = j < ds.length - 1 || e.tie;
+          }
+          const t = typeOf(d); p.type = t.type; p.dots = t.dots;
+          pieces.push(p); off += d;
+        });
+      }
+      // whole-measure rest
+      if (pieces.length === 1 && pieces[0].kind === "rest" && eq(pieces[0].dur, cap) && !m.pickup) pieces[0].measureRest = true;
+      assignBeams(pieces, time, cap, opts.autoBeam !== false);
+      m.pieces = pieces;
+    });
+    return { meta, key, time, tempo, clef, measures, warnings, cap };
+  }
+
+  function beamUnit(time) {
+    if (time.unit === 8 && time.beats % 3 === 0) return 1.5;
+    if (time.unit === 2) return 2;
+    if (time.unit === 8) return 1;
+    return 1;
+  }
+
+  function assignBeams(pieces, time, cap, auto) {
+    const beamable = p => p.kind === "note" && BEAMS[p.type];
+    const runs = []; let run = [];
+    const flush = () => { if (run.length > 1) runs.push(run); run = []; };
+    const unit = beamUnit(time);
+    let lastKey = null;
+    for (const p of pieces) {
+      if (!beamable(p)) { flush(); lastKey = null; continue; }
+      let k;
+      if (p.group != null) k = "g" + p.group;
+      else if (auto) k = "b" + Math.floor((p.off + 1e-6) / unit);
+      else { flush(); lastKey = null; continue; }
+      if (k !== lastKey) flush();
+      run.push(p); lastKey = k;
+    }
+    flush();
+    // 4/4: join two beat-groups of plain eighths into a half-bar beam
+    if (auto && time.beats === 4 && time.unit === 4) {
+      for (let i = 0; i < runs.length - 1; i++) {
+        const a = runs[i], b = runs[i + 1];
+        const plain = r => r.length === 2 && r.every(p => p.type === "eighth" && !p.dots && p.group == null);
+        if (plain(a) && plain(b) && eq(a[0].off % 2, 0) && eq(b[0].off, a[0].off + 1)) { runs.splice(i, 2, a.concat(b)); }
+      }
+    }
+    for (const r of runs) {
+      r.forEach((p, i) => {
+        p.beams = [];
+        const n = BEAMS[p.type];
+        for (let lvl = 1; lvl <= n; lvl++) {
+          const has = q => q && BEAMS[q.type] >= lvl;
+          const prev = has(r[i - 1]), next = has(r[i + 1]);
+          let v;
+          if (lvl === 1) v = i === 0 ? "begin" : i === r.length - 1 ? "end" : "continue";
+          else if (prev && next) v = "continue";
+          else if (!prev && next) v = "begin";
+          else if (prev && !next) v = "end";
+          else v = i === 0 ? "forward hook" : "backward hook";
+          p.beams.push([lvl, v]);
+        }
+      });
+    }
+  }
+
+  // ---------- line breaks ----------
+  function computeBreaks(score, mode, n) {
+    const ms = score.measures;
+    const brk = ms.map(m => !!m.breakAfter);
+    if (mode === "bars" && n > 0) {
+      let c = 0;
+      ms.forEach((m, i) => { if (!m.pickup) c++; if (brk[i]) c = 0; else if (c >= n) { brk[i] = true; c = 0; } });
+    } else if (mode === "notes" && n > 0) {
+      let c = 0;
+      ms.forEach((m, i) => {
+        const k = m.pieces.length;
+        if (c > 0 && c + k > n && i > 0 && !brk[i - 1]) { brk[i - 1] = true; c = 0; }
+        c += k;
+        if (brk[i]) c = 0;
+      });
+    }
+    return brk;
+  }
+
+  // ---------- MusicXML ----------
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const ACC_NAME = { "1": "sharp", "-1": "flat", "0": "natural", "2": "double-sharp", "-2": "flat-flat" };
+
+  function toMusicXML(score, opts = {}) {
+    const { key, time, tempo, clef, meta } = score;
+    const brk = opts.breaks || score.measures.map(() => false);
+    const x = [];
+    x.push('<?xml version="1.0" encoding="UTF-8"?>');
+    x.push('<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">');
+    x.push('<score-partwise version="4.0">');
+    if (meta.title) x.push(`<work><work-title>${esc(meta.title)}</work-title></work>`);
+    x.push("<identification>");
+    if (meta.composer) x.push(`<creator type="composer">${esc(meta.composer)}</creator>`);
+    if (meta.lyricist) x.push(`<creator type="lyricist">${esc(meta.lyricist)}</creator>`);
+    if (meta.arranger) x.push(`<creator type="arranger">${esc(meta.arranger)}</creator>`);
+    x.push("<encoding><software>T17 NoteFlow</software></encoding></identification>");
+    const credit = (type, text, just, valign, size) => x.push(`<credit page="1"><credit-type>${type}</credit-type><credit-words justify="${just}" halign="${just}" valign="${valign}" font-size="${size}">${esc(text)}</credit-words></credit>`);
+    if (meta.title) credit("title", meta.title, "center", "top", 22);
+    if (meta.subtitle) credit("subtitle", meta.subtitle, "center", "top", 13);
+    if (meta.composer) credit("composer", meta.composer, "right", "bottom", 11);
+    if (meta.lyricist) credit("lyricist", meta.lyricist, "left", "bottom", 11);
+    x.push('<part-list><score-part id="P1"><part-name print-object="no">Melody</part-name></score-part></part-list>');
+    x.push('<part id="P1">');
+    let number = score.measures[0] && score.measures[0].pickup ? 0 : 1;
+    score.measures.forEach((m, i) => {
+      x.push(`<measure number="${number}"${m.pickup ? ' implicit="yes"' : ""}>`);
+      number++;
+      if (i > 0 && brk[i - 1]) x.push('<print new-system="yes"/>');
+      if (i === 0) {
+        x.push(`<attributes><divisions>${DIV}</divisions><key><fifths>${key.fifths}</fifths><mode>${key.mode}</mode></key>`);
+        x.push(`<time${time.symbol ? ` symbol="${time.symbol}"` : ""}><beats>${time.beats}</beats><beat-type>${time.unit}</beat-type></time>`);
+        x.push(clef === "bass" ? "<clef><sign>F</sign><line>4</line></clef>" : "<clef><sign>G</sign><line>2</line></clef>");
+        x.push("</attributes>");
+        if (tempo) x.push(`<direction placement="above"><direction-type><metronome parentheses="no"><beat-unit>quarter</beat-unit><per-minute>${tempo}</per-minute></metronome></direction-type><sound tempo="${tempo}"/></direction>`);
+      }
+      for (const p of m.pieces) {
+        const d = Math.round(p.dur * DIV);
+        if (p.kind === "rest") {
+          if (p.measureRest) { x.push(`<note><rest measure="yes"/><duration>${d}</duration><voice>1</voice></note>`); continue; }
+          x.push(`<note><rest/><duration>${d}</duration><voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}</note>`);
+          continue;
+        }
+        let s = `<note><pitch><step>${p.step}</step>${p.alter ? `<alter>${p.alter}</alter>` : ""}<octave>${p.octave}</octave></pitch><duration>${d}</duration>`;
+        if (p.tieIn) s += '<tie type="stop"/>';
+        if (p.tieOut) s += '<tie type="start"/>';
+        s += `<voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}`;
+        if (p.showAcc != null) s += `<accidental>${ACC_NAME[String(p.showAcc)]}</accidental>`;
+        if (p.beams) for (const [l, v] of p.beams) s += `<beam number="${l}">${v}</beam>`;
+        if (p.tieIn || p.tieOut) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}</notations>`;
+        s += "</note>";
+        x.push(s);
+      }
+      const last = i === score.measures.length - 1;
+      if (last) x.push('<barline location="right"><bar-style>light-heavy</bar-style></barline>');
+      else if (m.style) x.push(`<barline location="right"><bar-style>${m.style}</bar-style></barline>`);
+      x.push("</measure>");
+    });
+    x.push("</part></score-partwise>");
+    return x.join("\n");
+  }
+
+  const api = { parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.NoteFlowCore = api;
+})(typeof window !== "undefined" ? window : globalThis);
