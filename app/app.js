@@ -213,6 +213,7 @@ Time=6/8
     const n = tk.getPageCount();
     svgs = [];
     for (let p = 1; p <= n; p++) svgs.push(tk.renderToSVG(p));
+    try { svgs = decorateJazz(svgs); } catch (e) { console.warn("jazz marks", e); }
     const box = $("pages");
     box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${Math.round(pw / 2100 * 820 * S.zoom)}px">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
     measureEls = [...box.querySelectorAll("g.measure")];
@@ -225,6 +226,38 @@ Time=6/8
     if (score.measures[0].pickup) notes.push("Ô đầu thiếu phách nên được khắc là nhịp lấy đà.");
     if (score.warnings.length) setStatus("warn", `<b>Đã khắc, có ${score.warnings.length} lưu ý nhạc lý:</b><ul>${score.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>${notes.map(esc).join(" ")}`);
     else setStatus("", `Hợp lệ · ${score.measures.length} ô nhịp · ${n} trang. ${notes.map(esc).join(" ")}`);
+  }
+
+  // scoop / fall / doit: the engraver reads them but draws nothing, so draw the small curves ourselves (also in exports)
+  function decorateJazz(list) {
+    const mei = new DOMParser().parseFromString(tk.getMEI(), "application/xml"), marks = new Map();
+    mei.querySelectorAll("artic").forEach(a => {
+      const k = a.getAttribute("artic"), n = a.parentElement;
+      if (/^(scoop|fall|doit)$/.test(k) && n && n.localName === "note") marks.set(n.getAttribute("xml:id"), k);
+    });
+    if (!marks.size) return list;
+    const host = document.createElement("div"); host.style.cssText = "position:fixed;left:-99999px;top:0;width:1000px"; document.body.appendChild(host);
+    try {
+      return list.map(svg => {
+        host.innerHTML = svg; const root = host.querySelector("svg"); let touched = false;
+        marks.forEach((kind, id) => {
+          const g = [...root.querySelectorAll("g.note")].find(x => x.getAttribute("data-id") === id || x.id === id); if (!g) return;
+          const nh = g.querySelector(".notehead use") || g.querySelector(".notehead"); if (!nh) return;
+          const r0 = nh.getBBox(), tl = nh.transform && nh.transform.baseVal && nh.transform.baseVal.numberOfItems ? nh.transform.baseVal.consolidate().matrix : null;
+          const T = (x, y) => tl ? { x: tl.a * x + tl.c * y + tl.e, y: tl.b * x + tl.d * y + tl.f } : { x, y };
+          const p1 = T(r0.x, r0.y), p2 = T(r0.x + r0.width, r0.y + r0.height);
+          const b = { x: Math.min(p1.x, p2.x), y: Math.min(p1.y, p2.y), width: Math.abs(p2.x - p1.x), height: Math.abs(p2.y - p1.y) };
+          const u = b.height || 180, yc = b.y + b.height / 2, xl = b.x, xr = b.x + b.width, f = v => v.toFixed(1);
+          const d = kind === "scoop" ? `M${f(xl - 1.8 * u)} ${f(yc + 1.1 * u)} Q${f(xl - .8 * u)} ${f(yc + .95 * u)} ${f(xl - .15 * u)} ${f(yc + .05 * u)}`
+            : kind === "fall" ? `M${f(xr + .25 * u)} ${f(yc + .1 * u)} Q${f(xr + 1.0 * u)} ${f(yc + .15 * u)} ${f(xr + 1.9 * u)} ${f(yc + 1.25 * u)}`
+            : `M${f(xr + .25 * u)} ${f(yc - .1 * u)} Q${f(xr + 1.0 * u)} ${f(yc - .15 * u)} ${f(xr + 1.9 * u)} ${f(yc - 1.25 * u)}`;
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", d); path.setAttribute("fill", "none"); path.setAttribute("stroke", "#000"); path.setAttribute("stroke-width", f(.17 * u)); path.setAttribute("stroke-linecap", "round");
+          g.appendChild(path); touched = true;
+        });
+        return touched ? new XMLSerializer().serializeToString(root) : svg;
+      });
+    } finally { host.remove(); }
   }
 
   // click a measure to toggle a line break after it

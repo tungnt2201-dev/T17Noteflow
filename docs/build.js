@@ -8,7 +8,7 @@ const {
 const EX = JSON.parse(fs.readFileSync("./examples.json", "utf8"));
 const SZ = JSON.parse(fs.readFileSync("./sizes.json", "utf8"));
 
-const NAVY = "06222E", PINK = "E0206B", GREY = "5A6B75", LIGHT = "EAF4F8", CODEBG = "F1F5F7", LINE = "B9D9E4";
+const NAVY = "16265A", PINK = "2F7BE0", GREY = "5B6F9A", LIGHT = "EAF1FC", CODEBG = "F1F5FC", LINE = "C6D6F0";
 const W = 9638; // content width in DXA (A4, 2 cm margins)
 const FONT = "Arial", MONO = "Consolas";
 
@@ -74,7 +74,7 @@ function table(widths, head, rows) {
   const total = widths.reduce((a, b) => a + b, 0);
   const cell = (t, w, hd) => new TableCell({
     width: { size: w, type: WidthType.DXA }, borders,
-    shading: hd ? { type: ShadingType.CLEAR, fill: "D5E8F0", color: "auto" } : undefined,
+    shading: hd ? { type: ShadingType.CLEAR, fill: "DCE8FB", color: "auto" } : undefined,
     margins: { top: 60, bottom: 60, left: 100, right: 100 },
     children: String(t).split("\n").map(l => new Paragraph({ spacing: { after: 0, line: 270 }, children: runs(l, hd ? { bold: true, size: 20 } : { size: 20 }) })),
   });
@@ -91,10 +91,11 @@ const add = (...x) => x.flat().forEach(e => body.push(e));
 
 // title block
 add(
+  new Paragraph({ spacing: { before: 0, after: 120 }, children: [new ImageRun({ type: "png", data: fs.readFileSync("/tmp/docbuild/img/logo.png"), transformation: { width: 72, height: 72 }, altText: { title: "T17NOTE", description: "Biểu tượng T17 NoteFlow Studio", name: "logo" } })] }),
   new Paragraph({ spacing: { before: 0, after: 80 }, children: [new TextRun({ text: "T17 NoteFlow Studio", font: FONT, size: 22, bold: true, color: PINK })] }),
-  new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: "Hướng dẫn ký âm", font: FONT, size: 60, bold: true, color: NAVY })] }),
+  new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: "Hướng dẫn ký âm và sử dụng", font: FONT, size: 52, bold: true, color: NAVY })] }),
   P("Gõ bản nhạc bằng chữ, app vẽ ra bản nhạc chuẩn nhạc lý để xem, in và xuất file. Tài liệu này giải thích từng ký hiệu, kèm bản nhạc thật do chính app vẽ ra từ đoạn mã ngay phía trên.", { run: { size: 24, color: GREY } }),
-  P("Áp dụng cho NoteFlow Studio **phiên bản 1.4.0** trở lên. Số phiên bản luôn hiện ở **góc dưới bên trái** của app.", { run: { size: 20, color: GREY } }),
+  P("Áp dụng cho NoteFlow Studio **phiên bản 1.5.0** trở lên. Số phiên bản luôn hiện ở **góc dưới bên trái** của app.", { run: { size: 20, color: GREY } }),
 );
 
 add(H1("1. Bắt đầu trong 1 phút"));
@@ -102,7 +103,7 @@ add(...numbered([
   "Mở app (file `NoteFlowStudio.exe`, nhấp đúp là chạy).",
   "Bấm **Mới**, rồi gõ hoặc dán đoạn dưới đây vào ô **Soạn**.",
   "Bản nhạc hiện ra bên phải sau chừng một phần tư giây. Sai chỗ nào, khung dưới ô soạn báo ngay chỗ đó.",
-  "Bấm **Xuất bản nhạc ▾** và chọn PDF, SVG, PNG, MusicXML hoặc MIDI. Bấm **Phát** để nghe.",
+  "Bấm **Lưu** (hoặc Ctrl + S) để cất bài vào **Thư viện của tôi**. Bấm **Xuất bản nhạc ▾** để lấy PDF, SVG, PNG, MusicXML hoặc MIDI, bấm **Phát** để nghe.",
 ]));
 add(example("ex_start", "Kết quả của đoạn mã trên."));
 add(H2("Bốn quy tắc cần nhớ"));
@@ -131,6 +132,17 @@ add(...table([2300, 4538, 2800], ["Ký hiệu", "Ý nghĩa", "Ví dụ"], [
   ["`_`", "Nốt chùm ba, năm… (tuplet)", "`C5_D5_E5`"],
   ["`//`", "Xuống dòng sau ô nhịp này", "`| ... | //`"],
   ["`#`", "Dòng ghi chú, app bỏ qua", "`# đoạn A`"],
+  ["`Instrument=alto sax`", "Chế độ alto sax (phần 16)", "`Pitch=concert`"],
+  ["`B4.` `B4>` `B4^` `B4=`", "Staccato, accent, marcato, tenuto", "`C5. D5>`"],
+  ["`B4fer` `B4tr` `B4gl`", "Fermata, trill, glissando", "`2E5fer`"],
+  ["`B4/` `B4\\` `B4^/`", "Scoop, fall, doit (kiểu jazz)", "`2G5/`"],
+  ["`{A4}B4`", "Nốt hoa mỹ", "`{B4}C5`"],
+  ["`'`", "Dấu lấy hơi", "`C5 D5 '`"],
+  ["`@mf` `@cresc(` `@)`", "Cường độ, to dần, nhỏ dần (phần 17)", "`@p ... @f`"],
+  ["`@text \"...\"`", "Chữ chú thích trên khuông", "`@text \"growl\"`"],
+  ["`|:` `:|` `[1` `[2`", "Lặp đoạn và ngoặc kết (phần 18)", "`|: ... :|x3`"],
+  ["`@segno` `@coda` `@fine` `@dc` `@ds`", "Nhảy đoạn (phần 18)", "`@dc-fine`"],
+  ["`R*4` `%`", "Nghỉ N ô nhịp, chép lại ô nhịp trước", "`R*4`"],
 ]));
 
 add(H1("3. Cấu trúc một bài"));
@@ -269,35 +281,234 @@ add(...table([2400, 3300, 3938], ["Nút", "In ra", "Ví dụ với nốt `0.5F4`
 add(...example("ex_labels", "Ba nút Ký hiệu, Đô Rê Mi và Đô Rê Mi + quãng cùng bật."));
 add(P("Các dòng chữ này nằm trong bản nhạc nên có mặt khi in và khi xuất PDF. Chỉ nốt đầu của một dấu nối mới có chữ."));
 
-add(H1("13. Giao diện và xuất file"));
-add(H2("Thanh công cụ"));
-add(...table([2400, 7238], ["Mục", "Tác dụng"], [
-  ["Khổ giấy", "A4 dọc, A4 ngang hoặc Letter."],
-  ["Cỡ khuông", "Nhỏ, Vừa, Lớn, Rất lớn: chỉnh cỡ nốt và khoảng cách dòng."],
-  ["Phông khắc", "Leipzig (mặc định), Bravura, Leland, Petaluma, Gootville: kiểu chữ nốt nhạc."],
-  ["Tempo", "Tốc độ dùng khi bài không có dòng `Tempo=`."],
-  ["− / + / ⤢", "Thu nhỏ, phóng to, vừa chiều rộng ô xem."],
+function ui(name, caption, wpx = 630) {
+  const png = fs.readFileSync(`/tmp/docbuild/ui/${name}.png`), w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  const out = [new Paragraph({
+    keepNext: true, spacing: { before: 60, after: 40 },
+    border: { top: { style: BorderStyle.SINGLE, size: 4, color: LINE, space: 2 }, bottom: { style: BorderStyle.SINGLE, size: 4, color: LINE, space: 2 }, left: { style: BorderStyle.SINGLE, size: 4, color: LINE, space: 2 }, right: { style: BorderStyle.SINGLE, size: 4, color: LINE, space: 2 } },
+    children: [new ImageRun({ type: "png", data: png, transformation: { width: wpx, height: Math.round(wpx * h / w) }, altText: { title: name, description: caption || name, name } })],
+  })];
+  out.push(new Paragraph({ spacing: { after: 180 }, children: runs(caption || " ", { italics: true, size: 18, color: GREY }) }));
+  return out;
+}
+
+add(H1("13. Làm quen với giao diện", { newPage: true }));
+add(P("Màn hình chia làm ba khu: **cột trái** để soạn nhạc, **vùng giữa** hiện bản nhạc đúng như khi in, và **hai thanh công cụ** phía trên để chỉnh bố cục và điều khiển phát nhạc. Màu sắc cùng họ với các ứng dụng T17 khác (xanh navy chuyển sang xanh dương)."));
+add(...ui("ui_main", "Màn hình chính: ô soạn bên trái, bản nhạc bên phải. Phiên bản nằm ở góc dưới bên trái."));
+add(...table([2700, 6938], ["Khu vực", "Tác dụng"], [
+  ["Thanh tiêu đề (trên cùng)", "Tên bài; các nút **Mới**, **Mở…**, **Lưu**, **Xuất bản nhạc ▾**, **In**, **Phát**."],
+  ["Thanh bố cục (hàng 1 và 2)", "Cách xuống dòng, khổ giấy, cỡ khuông, khoảng cách dòng, phông khắc, ghi chữ dưới nốt, tự nối đuôi, tempo."],
+  ["Thanh phát nhạc (hàng 3 và 4)", "Điểm bắt đầu và kết thúc, lặp lại, tốc độ, âm sắc, thanh tiến độ."],
+  ["Cột trái, thẻ **Soạn**", "Thư viện bài của tôi, bài mẫu, ô soạn và khung thông báo lỗi nhạc lý."],
+  ["Cột trái, thẻ **Cú pháp**", "Bảng tra cứu nhanh mọi ký hiệu ngay trong app."],
+  ["Cột trái, thẻ **Cách hoạt động**", "Giải thích từ chữ ra bản nhạc."],
+  ["Vùng giữa", "Bản nhạc. Bấm một ô nhịp để xuống dòng (chế độ Theo //), bấm chuột phải để đặt vùng phát. Nút − / + / ⤢ ở góc dưới phải để phóng to, thu nhỏ."],
+  ["Chân trang", "Số phiên bản, giọng, nhịp, số ô nhịp, số trang."],
 ]));
-add(P("**Phiên bản** hiện ở góc dưới bên trái, ví dụ `v1.4.0 · 20/12/2026`. Nếu ô này chuyển sang màu hồng và báo “tệp lẫn phiên bản cũ”, trình duyệt đang giữ file cũ: nhấn Ctrl + F5 để tải lại."));
+add(H2("Thanh bố cục"));
+add(...ui("ui_toolbar", "Hai hàng đầu: bố cục trang. Hàng ba và bốn: phát nhạc."));
+add(...table([2600, 7038], ["Mục", "Tác dụng"], [
+  ["Xuống dòng", "Tự động, Theo `//`, Số ô nhịp, Số nốt (phần 11)."],
+  ["Khổ giấy", "A4 dọc, A4 ngang hoặc Letter."],
+  ["Cỡ khuông", "Cố định, Vừa 1 trang, Vừa chiều rộng (phần 15)."],
+  ["Khoảng cách dòng", "Rộng, Vừa (mặc định) hoặc Sát (phần 15)."],
+  ["Phông khắc", "Leipzig (mặc định), Bravura, Leland, Petaluma, Gootville: kiểu chữ nốt nhạc."],
+  ["Ghi dưới nốt", "In ký hiệu, tên nốt hoặc Đô Rê Mi dưới mỗi nốt (phần 12)."],
+  ["Tự nối đuôi theo phách", "Bật: nốt móc tự nối theo phách. Tắt: chỉ những nhóm có `-` mới được nối."],
+  ["Tempo", "Tốc độ dùng khi bài không có dòng `Tempo=`."],
+]));
+add(P("**Phiên bản** hiện ở góc dưới bên trái, ví dụ `v1.5.0 · 20/12/2026`. Nếu ô này chuyển sang màu hồng và báo “tệp lẫn phiên bản cũ”, trình duyệt đang giữ file cũ: nhấn Ctrl + F5 để tải lại."));
+
+add(H2("Thư viện bài của tôi"));
+add(P("Mọi bài bạn soạn có thể cất vào thư viện để mở lại bất cứ lúc nào, kể cả sau khi tắt app. Thư viện nằm ngay đầu thẻ **Soạn**."));
+add(...ui("ui_lib", "Thư viện đã có hai bài. Chọn bài trong danh sách để mở.", 420));
+add(...table([2400, 7238], ["Nút", "Tác dụng"], [
+  ["**Lưu** (hoặc Ctrl + S)", "Bài đang mở từ thư viện: cập nhật ngay. Bài mới: hỏi tên rồi thêm vào thư viện."],
+  ["**Lưu thành…**", "Lưu bản đang soạn thành một bài mới với tên khác, bài cũ giữ nguyên. Dùng khi muốn giữ nhiều phiên bản."],
+  ["Danh sách “Thư viện của tôi”", "Chọn tên bài để mở. Số bài hiện ngay trong dòng đầu danh sách."],
+  ["**Đổi tên**", "Đổi tên bài đang chọn."],
+  ["**Xóa**", "Xóa bài đang chọn khỏi thư viện (có hỏi lại). Nội dung đang soạn trong ô vẫn giữ."],
+]));
+add(...ui("ui_lib_dialog", "Hộp thoại đặt tên khi lưu bài lần đầu. Tên mặc định lấy từ dòng `Title=`.", 520));
+add(note("**Nơi lưu.** Bản `.exe` lưu thư viện trong thư mục `.storage` cạnh file exe. Khi dùng bằng trình duyệt, thư viện nằm trong bộ nhớ của chính trình duyệt đó, nên xóa dữ liệu duyệt web hoặc đổi trình duyệt sẽ mất. **Nên sao lưu định kỳ** bằng cách bấm **Xuất bản nhạc ▾ → Lưu bài nguồn ra file (.txt)**, rồi mở lại bằng nút **Mở…**.", "E8F1FB", "2F6FED"));
+
 add(H2("Xuất bản nhạc"));
+add(...ui("ui_export", "Menu xuất bản nhạc.", 420));
 add(...table([2600, 7038], ["Định dạng", "Dùng để"], [
   ["PDF", "In ấn và gửi cho người khác. Đồ họa vector, nét nhạc sắc ở mọi cỡ."],
   ["SVG", "Chèn vào tài liệu hoặc chỉnh bằng phần mềm đồ họa. Bản nhạc nhiều trang được đóng gói vào một file .zip."],
   ["PNG 300 dpi", "Dán vào slide hoặc trang web. Nhiều trang cũng đóng gói .zip."],
-  ["MusicXML", "Mở và chỉnh tiếp bằng MuseScore, Sibelius, Dorico hoặc Finale."],
-  ["MIDI", "Nghe bằng bất kỳ phần mềm âm nhạc nào."],
+  ["MusicXML", "Mở và chỉnh tiếp bằng MuseScore, Sibelius, Dorico hoặc Finale. Bài alto sax mang theo thông tin chuyển giọng nên các phần mềm này hiểu đúng."],
+  ["MIDI", "Nghe bằng bất kỳ phần mềm âm nhạc nào. Với alto sax, MIDI là **tiếng thật** (thấp hơn nốt viết một quãng 6 trưởng)."],
   ["Trọn gói (.zip)", "PDF, SVG, MusicXML, MIDI và file nguồn .txt trong một lần."],
+  ["Lưu bài nguồn ra file (.txt)", "Sao lưu nguồn bài để mang sang máy khác hoặc gửi cho bạn bè."],
 ]));
-add(H2("Phím tắt và phát nhạc"));
+add(H2("Phím tắt"));
 add(...table([2200, 7438], ["Phím", "Tác dụng"], [
-  ["Ctrl + S", "Lưu bài đang soạn thành file .txt"],
+  ["Ctrl + S", "Lưu bài vào Thư viện của tôi"],
   ["Ctrl + O", "Mở một file .txt hoặc .nfl"],
   ["Ctrl + P", "In bản nhạc"],
-  ["Space", "Phát hoặc dừng (khi con trỏ không nằm trong ô soạn). Nốt đang phát được tô màu hồng."],
+  ["Space", "Phát hoặc dừng (khi con trỏ không nằm trong ô soạn)"],
+  ["Esc", "Đóng menu chuột phải hoặc hộp thoại"],
 ]));
-add(note("Bản `NoteFlowStudio.exe` chạy được không cần mạng. Lần đầu mở, Windows có thể hỏi vì file chưa được ký số: bấm **More info**, rồi **Run anyway**. Bài đang soạn và các tùy chọn được nhớ trong thư mục `.storage` nằm cạnh file exe, nên chép cả hai sang máy khác là giữ nguyên.", "E8F1FB", "2F6FED"));
+add(note("Bản `NoteFlowStudio.exe` chạy được không cần mạng. Lần đầu mở, Windows có thể hỏi vì file chưa được ký số: bấm **More info**, rồi **Run anyway**.", "E8F1FB", "2F6FED"));
 
-add(H1("14. Lỗi thường gặp"));
+add(H1("14. Phát nhạc", { newPage: true }));
+add(P("Bấm **Phát** (hoặc phím Space khi con trỏ không ở trong ô soạn) để nghe cả bài. Nốt đang phát được tô xanh trên bản nhạc, trang tự cuộn theo. Bấm **Dừng** hoặc nút ■ ở thanh phát nhạc để dừng."));
+add(H2("14.1 Đặt điểm bắt đầu và kết thúc"));
+add(P("Có hai cách chọn đoạn cần phát. Ô nhịp được đếm đúng như số nhỏ in đầu mỗi dòng trên bản nhạc (nhịp lấy đà là ô 0)."));
+add(bullet("**Gõ số** vào ô *Phát từ ô nhịp … đến …* trên thanh phát nhạc. Để trống ô đầu là phát từ đầu bài, để trống ô cuối là phát đến hết bài."));
+add(bullet("**Bấm chuột phải** vào ô nhịp trên bản nhạc, chọn *Bắt đầu phát từ ô nhịp n* hoặc *Kết thúc phát ở ô nhịp n*. Chọn *Phát cả bài* hoặc bấm nút ✕ để bỏ vùng đã đặt."));
+add(...ui("ui_range", "Vùng phát từ ô 3 đến ô 7: hai cờ xanh đánh dấu điểm đầu và điểm cuối, phần ngoài vùng mờ đi. Menu chuột phải đang mở ở ô nhịp 8."));
+add(P("Vùng phát được giữ khi bạn sửa nhạc (app tự cắt cho khớp số ô nhịp mới) và tự bỏ khi bạn mở một bài khác."));
+add(H2("14.2 Lặp lại"));
+add(...table([2200, 7438], ["Lựa chọn", "Kết quả"], [
+  ["Tắt", "Phát một lần rồi dừng."],
+  ["∞ Mãi mãi", "Phát vùng đã chọn liên tục cho đến khi bấm Dừng. Rất hợp để tập một đoạn khó."],
+  ["N lần", "Phát đúng N lần (gõ N vào ô bên cạnh, từ 2 đến 99)."],
+]));
+add(P("Lặp lại ở đây là **lặp khi tập**, độc lập với dấu lặp `|: :|` viết trong bản nhạc (phần 18). Hai loại có thể dùng cùng nhau."));
+add(H2("14.3 Tốc độ"));
+add(P("Bốn mức 50%, 75%, 100%, 125% so với tempo của bài. Tập chậm 50% hoặc 75% rồi tăng dần là cách luyện nhanh nhất cho đoạn khó. Đổi tốc độ không làm đổi cao độ."));
+add(H2("14.4 Âm sắc"));
+add(...table([2800, 6838], ["Âm sắc", "Đặc điểm"], [
+  ["**Sax alto C** (trầm ấm, mặc định)", "Tiếng sax alto mềm, trầm, rung nhẹ, có chút hơi thở lúc vào nốt. Dễ nghe lâu, hợp để tập."],
+  ["**Sax alto B** (jazz)", "Sáng và dày hơn, vào nốt rõ hơn, hợp để nghe thử phong cách jazz."],
+  ["**Piano**", "Tiếng piano tổng hợp. Hợp để kiểm tra cao độ và nhịp, không rung, nốt tắt dần tự nhiên."],
+]));
+add(P("Đổi âm sắc sẽ phát thử ba nốt ngắn để bạn nghe ngay. Với bài có `Instrument=alto sax`, app phát **tiếng thật** của sax, tức là thấp hơn nốt viết một quãng 6 trưởng, đúng như khi thổi alto sax thật."));
+add(note("Âm sax trong app là **âm tổng hợp** (mô phỏng tiếng sax) nên chỉ gần giống chứ không thay được tiếng sax thật. Nó dành cho việc kiểm tra nốt, nhịp và hình dung giai điệu."));
+add(H2("14.5 Thanh tiến độ theo độ dài phách"));
+add(P("Bật **Thanh tiến độ** để thấy mỗi nốt “đầy dần” theo độ dài thật của nó trong lúc phát, giúp bạn cảm nhận nốt dài ngắn và đếm nhịp."));
+add(...table([2300, 7338], ["Kiểu", "Hiển thị"], [
+  ["Tắt", "Chỉ tô màu nốt đang phát."],
+  ["Dưới nốt", "Mỗi nốt có một thanh nhỏ nằm dưới khuông, dài bằng đúng khoảng cách tới nốt kế tiếp. Nốt đang phát đầy dần từ trái sang phải."],
+  ["Tô nền", "Nền xanh nhạt phía sau mỗi nốt, nốt đang phát được tô đậm dần kèm vạch đứng ở mép."],
+]));
+add(...ui("ui_prog_under", "Kiểu Dưới nốt, đang phát trong vùng ô 5 đến 7: các thanh phía trước đã đầy, thanh đang chạy đầy một phần."));
+add(...ui("ui_prog_tint", "Kiểu Tô nền."));
+add(H2("14.6 Thứ tự phát khi bài có lặp và nhảy đoạn"));
+add(P("App phát đúng như người chơi sẽ chơi: chạy lại đoạn trong `|: :|`, chọn ngoặc kết `[1`/`[2` theo từng lần, nhảy theo D.C./D.S. và sang Coda. Chi tiết ở phần 18."));
+
+add(H1("15. Bố cục trang", { newPage: true }));
+add(H2("15.1 Khoảng cách dòng"));
+add(P("Nếu các dòng nhạc cách nhau quá xa, chọn **Khoảng cách dòng** gọn hơn. Mức Vừa là mặc định."));
+add(...table([2000, 3400, 4238], ["Mức", "Khoảng cách giữa các dòng", "Khi nào dùng"], [
+  ["Rộng", "Như các bản trước", "Bản nhạc có nhiều chữ chú thích hoặc nhiều dòng chữ dưới nốt"],
+  ["Vừa (mặc định)", "Gọn hơn Rộng khoảng 16%", "Dùng hằng ngày"],
+  ["Sát", "Gọn hơn Rộng khoảng 22%", "Muốn nhét nhiều dòng vào một trang"],
+]));
+add(P("Con số trên đo trên bài thật (có ghi tên nốt dưới khuông). Bài ít chữ chú thích sẽ thấy khác biệt nhỏ hơn."));
+add(H2("15.2 Cỡ khuông: cố định hoặc tự co giãn"));
+add(...ui("ui_fit", "Chế độ Vừa 1 trang: app tự chọn cỡ lớn nhất trong khoảng 60% đến 120% mà vẫn gọn trong một trang. Chữ “→ đang dùng …%” cho biết mức đã chọn."));
+add(...table([2400, 7238], ["Chế độ", "Cách hoạt động"], [
+  ["Cố định", "Dùng đúng cỡ bạn chọn trong danh sách: Nhỏ, Vừa, Lớn, Rất lớn. Bài dài thì ra nhiều trang."],
+  ["Vừa 1 trang", "App thử các mức từ **co tối thiểu** đến **co tối đa** (hai ô số bên cạnh, tính theo phần trăm của cỡ Vừa) và lấy mức **lớn nhất mà bài vẫn nằm trong 1 trang**. Bài ngắn thì được phóng tới mức tối đa, không kéo giãn quá đà. Nếu thu đến mức tối thiểu mà vẫn không vừa, app giữ mức tối thiểu và báo cần mấy trang, để chữ không nhỏ đến mức không đọc được."],
+  ["Vừa chiều rộng", "Chọn mức **lớn nhất mà không phát sinh thêm dòng** so với số dòng bạn đã quy định bằng `//`, bằng “Số ô nhịp” hoặc bằng “Số nốt”. Cho kết quả hợp lý nhất khi bạn đã chọn cách xuống dòng riêng. Ở chế độ Xuống dòng **Tự động**, Verovio đã tự vừa chiều rộng nên chế độ này không có gì phải đổi."],
+]));
+add(tip("Mẹo: muốn in bài hát một trang cho đẹp, chọn **Vừa 1 trang**, đặt tối đa 120%, và để Xuống dòng ở **Số ô nhịp** (4 ô mỗi dòng là hợp lý với nhịp 4/4)."));
+
+add(H1("16. Alto saxophone", { newPage: true }));
+add(P("Alto sax là nhạc cụ **chuyển giọng** (transposing instrument): bản nhạc sax được viết cao hơn tiếng thật một quãng 6 trưởng. Khi người chơi đọc nốt Đô (C) trên bản nhạc và thổi nốt đó, tiếng vang ra là Mi giáng (Eb) thấp hơn. NoteFlow lo hết phần chuyển giọng này giúp bạn."));
+add(H2("16.1 Bật chế độ alto sax"));
+add(P("Thêm dòng `Instrument=alto sax` vào phần đầu của bài. Từ đó:"));
+add(bullet("Những nốt bạn gõ được hiểu là **nốt viết** trên bản nhạc sax (mặc định, `Pitch=written`)."));
+add(bullet("Khi phát nhạc và khi xuất MIDI, app dùng **tiếng thật**, tức là thấp hơn 9 nửa cung."));
+add(bullet("Khi xuất MusicXML, thông tin chuyển giọng được ghi kèm, nên MuseScore, Sibelius… hiểu đúng đây là alto sax."));
+add(bullet("App cảnh báo nếu có nốt ngoài âm vực (xem 16.3)."));
+add(...example("ex_alto", "`Instrument=alto sax`: gam Đô viết trên bản nhạc sax. Khi phát, người nghe nghe tiếng Mi giáng trưởng."));
+add(H2("16.2 Gõ theo tiếng thật: `Pitch=concert`"));
+add(P("Nếu bạn có bản nhạc ở **cao độ thật** (concert pitch, như bản piano hoặc bản hợp âm) và muốn app đổi sang bản nhạc cho alto sax, thêm `Pitch=concert`. App sẽ đưa mọi nốt lên một quãng 6 trưởng và **đổi cả hóa biểu** (thêm 3 dấu thăng hoặc bớt 3 dấu giáng)."));
+add(...example("ex_concert", "Gõ Mi giáng trưởng (tiếng thật). Bản in cho alto sax là Đô trưởng, không có dấu hóa."));
+add(...table([3200, 3200, 3238], ["Giọng tiếng thật (concert)", "Giọng viết cho alto sax", "Số dấu hóa ở khuông sax"], [
+  ["Eb major", "C major", "Không có"],
+  ["Bb major", "G major", "1 thăng"],
+  ["F major", "D major", "2 thăng"],
+  ["C major", "A major", "3 thăng"],
+  ["G major", "E major", "4 thăng"],
+  ["D major", "B major", "5 thăng"],
+  ["Ab major", "F major", "1 giáng"],
+  ["Db major", "Bb major", "2 giáng"],
+]));
+add(note("Giọng thứ cũng đổi theo cách tương tự (ví dụ C minor tiếng thật là A minor viết cho alto sax). Giọng tiếng thật có nhiều dấu hóa như B major sẽ cho ra giọng viết có hơn 7 dấu: app đổi sang tên đồng âm và báo lưu ý."));
+add(H2("16.3 Âm vực và cảnh báo"));
+add(P("Âm vực alto sax (nốt viết): từ **Si giáng 3** (Bb3, nốt thấp nhất) lên **Fa thăng 6** (F#6, nốt cao thông thường). Người chơi giỏi còn chơi được các nốt cao hơn gọi là **altissimo**. App cảnh báo khi có nốt thấp hơn Bb3 hoặc cao hơn Si giáng 6, kèm danh sách các nốt đó."));
+add(table([2800, 6838], ["Quãng", "Nốt viết (khóa Son)"], [
+  ["Thấp nhất", "Bb3 (Si giáng quãng 3), nằm dưới khuông, ba dòng kẻ phụ"],
+  ["Âm vực thoải mái cho người mới", "Khoảng D4 đến D5 (Rê quãng 4 đến Rê quãng 5)"],
+  ["Cao thông thường", "Đến F6 hoặc F#6 (Fa thăng quãng 6)"],
+  ["Altissimo", "Trên F#6, cần kỹ thuật riêng"],
+]));
+add(H2("16.4 Ký hiệu thể hiện"));
+add(P("Gắn ký hiệu ngay sau nốt, **không có khoảng trắng**. Có thể kết hợp với số phách đứng trước và dấu nối, ví dụ `0.5B4>` hoặc `2E5fer~`."));
+add(...table([2500, 2700, 4438], ["Viết", "Ký hiệu", "Cách chơi"], [
+  ["`B4.`", "Staccato", "Ngắt, nốt ngắn và tách rời"],
+  ["`B4>`", "Accent", "Nhấn mạnh nốt"],
+  ["`B4^`", "Marcato", "Nhấn mạnh và ngắt, mạnh hơn accent"],
+  ["`B4=`", "Tenuto", "Giữ trọn giá trị nốt, hơi nhấn"],
+  ["`B4fer`", "Fermata", "Ngân dài tự do. Dùng được cho dấu lặng: `Rqfer`"],
+  ["`B4tr`", "Trill (rung nốt)", "Luân phiên nhanh với nốt phía trên"],
+  ["`B4/`", "Scoop", "Trượt từ thấp lên vào nốt (kiểu jazz)"],
+  ["`B4\\`", "Fall", "Rơi xuống sau khi thổi nốt"],
+  ["`B4^/`", "Doit", "Hất lên cao sau khi thổi nốt"],
+  ["`B4gl C5`", "Glissando", "Lướt liền từ nốt này sang nốt kế tiếp"],
+]));
+add(...example("ex_art", "Hàng chữ dưới nốt là đoạn đã gõ. Ô 1: staccato. Ô 2: accent rồi marcato. Ô 3: tenuto. Ô 4: fermata trên nốt Mi và một dấu lặng."));
+add(...example("ex_orn", "Ô 1: trill. Ô 2: nốt hoa mỹ. Ô 3: scoop và fall. Ô 4: doit và glissando."));
+add(note("Scoop, fall, doit là ký hiệu jazz nhỏ do chính NoteFlow vẽ thêm lên bản nhạc, nên xuất hiện trong PDF, SVG và PNG của app. Khi mở file MusicXML bằng phần mềm khác, ký hiệu hiện ra theo cách phần mềm đó hỗ trợ."));
+add(H2("16.5 Nốt hoa mỹ và dấu lấy hơi"));
+add(bullet("**Nốt hoa mỹ (grace note)**: đặt trong ngoặc nhọn ngay trước nốt chính, không khoảng trắng: `{B4}C5`. Nhiều nốt hoa mỹ nối bằng `-`: `{A4-B4}C5`. Số đứng trước chọn loại móc: `{0.25A4}B4` là móc kép (mặc định là móc đơn). Nốt hoa mỹ không chiếm phách."));
+add(bullet("**Dấu lấy hơi**: ký tự `'` đứng riêng, cách nốt một khoảng trắng, đặt ngay sau nốt cần lấy hơi: `C5 D5 '`. Rất tiện đánh dấu nơi thở trong câu nhạc dài."));
+add(...example("ex_breath", "Dấu lấy hơi ở cuối mỗi câu."));
+add(...example("ex_gl", "Glissando nối nốt Đô với nốt Son kế tiếp."));
+
+add(H1("17. Cường độ và chữ chú thích", { newPage: true }));
+add(P("Các lệnh bắt đầu bằng dấu `@` đứng **riêng, cách nốt một khoảng trắng**, và áp dụng cho nốt đứng ngay sau nó (trừ `@)` áp dụng cho nốt đứng ngay trước)."));
+add(...table([3300, 6338], ["Viết", "Ý nghĩa"], [
+  ["`@pp` `@p` `@mp` `@mf` `@f` `@ff`", "Cường độ từ rất nhẹ đến rất mạnh. Còn có `@ppp`, `@fff`, `@sfz` (nhấn đột ngột) và `@fp`."],
+  ["`@cresc(` … `@)`", "To dần (hairpin mở ra). Dấu `@)` đứng ngay sau nốt cuối của đoạn to dần."],
+  ["`@dim(` … `@)`", "Nhỏ dần (hairpin khép lại)."],
+  ["`@text \"subtone\"`", "Chữ chú thích in phía trên khuông, đặt trong dấu nháy kép. Dùng cho subtone, growl, flutter, slap tongue…"],
+  ["`@rit`", "Chữ rit. (chậm dần)."],
+  ["`@atempo`", "Chữ a tempo (trở lại tốc độ cũ)."],
+]));
+add(...example("ex_dyn", "Ô 1: bắt đầu nhẹ (p). Ô 2: to dần bằng cresc. Ô 3: mạnh (f) rồi nhỏ dần. Ô 4: chữ subtone trên nốt cuối, cường độ pp."));
+add(note("Dấu to dần, nhỏ dần chỉ thay đổi hình vẽ trên bản nhạc, còn khi phát nhạc, âm lượng các nốt giữ nguyên."));
+
+add(H1("18. Lặp đoạn và nhảy đoạn", { newPage: true }));
+add(P("Phần này là các quy ước chuẩn của bản nhạc in. Đọc chậm một lần, bạn sẽ hiểu được mọi bản nhạc sax in sẵn."));
+add(H2("18.1 Dấu lặp `|: … :|`"));
+add(P("`|:` mở đoạn lặp, `:|` đóng. Người chơi chơi đoạn ở giữa, đến `:|` thì quay lại `|:` và chơi lại **một lần nữa** (tổng cộng 2 lần). Nếu không có `|:` thì quay về đầu bài."));
+add(...example("ex_rep", "Hai ô nhịp ở giữa được chơi hai lần, rồi chơi tiếp ô cuối."));
+add(P("Muốn chơi nhiều hơn hai lần, thêm `x` và tổng số lần vào `:|`:"));
+add(...example("ex_rep3", "`:|x3`: chơi đoạn ở giữa tổng cộng 3 lần."));
+add(H2("18.2 Ngoặc kết 1 và 2 (volta)"));
+add(P("Lần chơi thứ nhất kết thúc một kiểu, lần thứ hai kết thúc kiểu khác. Viết `[1` trước các ô nhịp của lần đầu và `[2` trước các ô của lần hai. Lần đầu **phải** kết thúc bằng `:|`."));
+add(...example("ex_volta", "Lần 1 chơi ô có ngoặc 1 rồi quay lại. Lần 2 bỏ qua ngoặc 1, chơi ngoặc 2 rồi đi tiếp."));
+add(bullet("`[1,2` dùng chung cho lần 1 và lần 2, hữu ích khi dùng `:|x3`."));
+add(bullet("Ngoặc `[2` kéo dài cho đến vạch kép `||`, đến `|:` kế tiếp hoặc hết bài."));
+add(H2("18.3 Nhảy đoạn: D.C., D.S., Fine, Coda"));
+add(table([2800, 6838], ["Viết", "Ý nghĩa và cách chơi"], [
+  ["`@fine`", "Dấu Fine (kết thúc). Đặt trong ô nhịp sẽ kết thúc bài, chỉ có tác dụng khi đã nhảy về bằng D.C. hoặc D.S."],
+  ["`@dc`", "D.C. (Da Capo): quay về **đầu bài**. Đặt ở cuối ô nhịp."],
+  ["`@dc-fine`", "D.C. al Fine: quay về đầu bài, chơi đến chỗ có `@fine` thì dừng."],
+  ["`@dc-coda`", "D.C. al Coda: quay về đầu bài, đến `@tocoda` thì nhảy sang đoạn Coda."],
+  ["`@segno`", "Đặt dấu Segno 𝄋 ở **đầu** ô nhịp chứa nó. Là nơi D.S. quay về."],
+  ["`@ds` `@ds-fine` `@ds-coda`", "D.S. (Dal Segno): quay về chỗ có `@segno`, rồi giống như D.C."],
+  ["`@tocoda`", "“To Coda”: sau khi đã nhảy về bằng D.C. hoặc D.S., đến đây thì nhảy sang ô nhịp có `@coda`."],
+  ["`@coda`", "Đặt dấu Coda ⊕ ở đầu ô nhịp: nơi đoạn kết bắt đầu."],
+]));
+add(...example("ex_dcfine", "Chơi từ đầu đến hết, quay lại đầu, rồi dừng ở Fine (ô nhịp 2)."));
+add(...example("ex_dscoda", "Chơi hết ô 4, quay về dấu Segno ở ô 2, đến To Coda ở ô 3 thì nhảy xuống Coda ở dòng dưới."));
+add(H2("18.4 Nghỉ nhiều ô nhịp và chép ô nhịp"));
+add(bullet("`R*3`: ba ô nhịp nghỉ nguyên (mỗi ô một dấu lặng tròn). Dùng khi các nhạc cụ khác chơi, sax chờ."));
+add(bullet("`%`: chép lại nguyên ô nhịp ngay trước. Tiện cho các ô lặp giống hệt nhau. (Dòng chỉ gồm `%` được hiểu là dấu chép, còn dòng `% kèm chữ` là ghi chú.)"));
+add(...example("ex_mrest", "Ô 1 có nốt, ba ô nghỉ, ô 5 là câu nhạc, ô 6 là chép lại ô 5."));
+add(H2("18.5 App phát đúng thứ tự"));
+add(P("Khi bấm Phát, NoteFlow đi đúng theo các dấu trên: chạy lại đoạn lặp, chọn ngoặc kết đúng lần, nhảy D.C./D.S., sang Coda. Vùng phát (phần 14.1) cũng áp dụng cho đoạn đã chọn, và cắt cả những cú nhảy vượt ra ngoài vùng."));
+add(note("Sau khi nhảy về bằng D.C. hoặc D.S., các dấu lặp không được lặp lại nữa (đúng quy ước), và ngoặc kết dùng lần sau cùng."));
+
+add(H1("19. Lỗi thường gặp", { newPage: true }));
 add(...table([2900, 3300, 3438], ["Hiện tượng hoặc thông báo", "Nguyên nhân", "Cách sửa"], [
   ["“Ký hiệu không hợp lệ: D”", "Nốt thiếu số quãng", "Viết `D4`"],
   ["Gõ `-` mà nốt không nối đuôi", "Nốt đen, trắng, tròn không có đuôi để nối", "Dùng `0.5` hoặc nhỏ hơn, hoặc dùng `( )` nếu muốn nét cong"],
@@ -310,23 +521,35 @@ add(...table([2900, 3300, 3438], ["Hiện tượng hoặc thông báo", "Nguyên
   ["Si giáng thành Si thường", "Viết `b4`", "Viết `Bb4`"],
   ["Nhóm `-` hoặc `_` bị tách rời", "Có khoảng trắng quanh `-` hoặc `_`", "Viết liền, không khoảng trắng"],
   ["Bản nhạc xuống dòng không như ý", "Đang ở chế độ Số ô nhịp hoặc Số nốt", "Chọn **Theo //** để tự đặt từng chỗ"],
+  ["“Instrument=… chưa hỗ trợ”", "Tên nhạc cụ khác alto sax", "Dùng `Instrument=alto sax`"],
+  ["“Ngoài âm vực alto sax: …”", "Có nốt thấp hơn Bb3 hoặc cao hơn Bb6 (nốt viết)", "Kiểm tra quãng tám. Nếu dùng `Pitch=concert`, nốt hiển thị đã là nốt viết (cao hơn nốt bạn gõ)"],
+  ["“Lệnh @… chưa được hỗ trợ”", "Gõ sai tên lệnh", "Xem bảng ở phần 17 và 18"],
+  ["“@text cần chữ đặt trong dấu nháy kép”", "Quên dấu nháy", "Viết `@text \"growl\"`"],
+  ["Ngoặc `[1` vẫn chơi cả hai lần", "Ô cuối ngoặc 1 thiếu `:|`", "Kết thúc ngoặc 1 bằng `:|`"],
+  ["“Dấu :| đứng trước mọi ô nhịp”", "Gõ `:|` ở đầu bài", "Bỏ đi hoặc đặt sau một ô nhịp"],
+  ["Mất bài sau khi dùng trình duyệt", "Dữ liệu trình duyệt bị xóa", "Dùng bản .exe, và sao lưu .txt định kỳ (phần 13)"],
 ]));
 
-add(H1("15. Bài mẫu tổng hợp"));
-add(P("Một bài ngắn dùng đủ các ký hiệu: nhịp lấy đà, dấu luyến, nối đuôi, dấu nối qua vạch nhịp, nốt chùm, dấu bình và xuống dòng."));
-add(...example("ex_full", "Bài mẫu hoàn chỉnh. Bạn có thể dán đoạn mã vào app để thử và sửa."));
+add(H1("20. Hai bài mẫu tổng hợp"));
+add(H2("Bài piano nhẹ: dùng đủ các ký hiệu cơ bản"));
+add(P("Nhịp lấy đà, dấu luyến, nối đuôi, dấu nối qua vạch nhịp, nốt chùm, dấu bình và xuống dòng."));
+add(...example("ex_full", "Dán đoạn mã vào app để thử và sửa."));
+add(H2("Giai điệu cho alto sax"));
+add(P("Dùng chế độ alto sax, dấu lặp với hai ngoặc kết, cường độ, to dần và fermata."));
+add(...example("ex_full_alto", "Lần 1 chơi ô 1 đến 4 (ngoặc 1). Quay lại, lần 2 chơi ô 1 và 2, bỏ ngoặc 1 và chơi ngoặc 2 (ô 5 đến 7) rồi kết thúc."));
+add(note("Mọi ví dụ trong tài liệu đều dán thẳng vào ô **Soạn** là chạy. Nếu muốn nghe, bấm **Phát** và chọn **Sax alto C**.", "E4F6EC", "2F9E6B"));
 
 // ---------- document ----------
 const doc = new Document({
   creator: "T17 NoteFlow Studio",
-  title: "Hướng dẫn ký âm T17 NoteFlow Studio",
+  title: "Hướng dẫn ký âm và sử dụng T17 NoteFlow Studio",
   styles: {
     default: { document: { run: { font: FONT, size: 22 } } },
     paragraphStyles: [
       { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true,
         run: { font: FONT, size: 34, bold: true, color: NAVY },
         paragraph: { spacing: { before: 420, after: 160 }, keepNext: true, outlineLevel: 0,
-          border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: "FF2E7E", space: 4 } } } },
+          border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: "2F7BE0", space: 4 } } } },
       { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true,
         run: { font: FONT, size: 26, bold: true, color: NAVY },
         paragraph: { spacing: { before: 260, after: 100 }, keepNext: true, outlineLevel: 1 } },
@@ -343,7 +566,7 @@ const doc = new Document({
   },
   sections: [{
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
-    headers: { default: new Header({ children: [new Paragraph({ children: [new TextRun({ text: "T17 NoteFlow Studio · Hướng dẫn ký âm", size: 18, color: GREY })] })] }) },
+    headers: { default: new Header({ children: [new Paragraph({ children: [new TextRun({ text: "T17 NoteFlow Studio · Hướng dẫn ký âm và sử dụng · v1.5.0", size: 18, color: GREY })] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: "Trang ", size: 18, color: GREY }), new TextRun({ children: [PageNumber.CURRENT], size: 18, color: GREY })] })] }) },
     children: body,
   }],
