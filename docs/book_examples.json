@@ -1,0 +1,176 @@
+{
+ "b_stave": {
+  "text": "Key=C major\nTime=4/4\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |",
+  "labels": [
+   "name",
+   "solf"
+  ]
+ },
+ "b_range": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\n\n| Bb3 C4 D4 E4 | F4 G4 A4 B4 | //\n| C5 D5 E5 F5 | G5 A5 B5 C6 | //\n| D6 E6 F6 F#6 |",
+  "labels": [
+   "name"
+  ],
+  "mode": "manual"
+ },
+ "b_dur": {
+  "text": "Key=C major\nTime=4/4\n\n| 4C5 | 2C5 2C5 | C5 C5 C5 C5 | 0.5C5 0.5C5 0.5C5 0.5C5 C5 C5 |",
+  "labels": []
+ },
+ "b_rests": {
+  "text": "Key=C major\nTime=4/4\n\n| C5 Rq C5 Rq | 2C5 Rh | 0.5C5 0.5R C5 2R | 4R |",
+  "labels": []
+ },
+ "b_dot": {
+  "text": "Key=C major\nTime=4/4\n\n| 1.5C5 0.5D5 C5 C5 | 3E5 D5 | 2C5~ 2C5 |",
+  "labels": []
+ },
+ "b_t34": {
+  "text": "Key=C major\nTime=3/4\n\n| C5 D5 E5 | 2F5 G5 | 3C6 |",
+  "labels": []
+ },
+ "b_t68": {
+  "text": "Key=G major\nTime=6/8\n\n| 0.5G4 0.5A4 0.5B4 0.5C5 0.5D5 0.5E5 | 1.5D5 1.5G4 |",
+  "labels": []
+ },
+ "b_gamC": {
+  "text": "Key=C major\nTime=4/4\n\n| C5 D5 E5 F5 | G5 A5 B5 C6 |",
+  "labels": [
+   "solf"
+  ]
+ },
+ "b_gamG": {
+  "text": "Instrument=alto sax\nKey=G major\nTime=4/4\n\n| G4 A4 B4 C5 | D5 E5 F#5 G5 |",
+  "labels": [
+   "solf"
+  ]
+ },
+ "b_gamF": {
+  "text": "Instrument=alto sax\nKey=F major\nTime=4/4\n\n| F4 G4 A4 Bb4 | C5 D5 E5 F5 |",
+  "labels": [
+   "solf"
+  ]
+ },
+ "b_minorA": {
+  "text": "Key=A minor\nTime=4/4\n\n| A4 B4 C5 D5 | E5 F5 G5 A5 | //\n| A4 B4 C5 D5 | E5 F5 G#5 A5 | //\n| A4 B4 C5 D5 | E5 F#5 G#5 A5 |",
+  "labels": [
+   "name"
+  ],
+  "mode": "manual"
+ },
+ "b_int": {
+  "text": "Key=C major\nTime=4/4\n\n@text \"2\" | 2C5 2D5 | @text \"3\" 2C5 2E5 | @text \"4\" 2C5 2F5 | @text \"5\" 2C5 2G5 | //\n@text \"6\" | 2C5 2A5 | @text \"7\" 2C5 2B5 | @text \"8\" 2C5 2C6 |",
+  "labels": [],
+  "mode": "manual"
+ },
+ "b_triads": {
+  "text": "Key=C major\nTime=4/4\n\n@text \"C\" | C5 E5 G5 Rq | @text \"Cm\" C5 Eb5 G5 Rq | @text \"Cdim\" C5 Eb5 Gb5 Rq | @text \"Caug\" C5 E5 G#5 Rq |",
+  "labels": []
+ },
+ "b_7th": {
+  "text": "Key=C major\nTime=4/4\n\n@text \"Cmaj7\" | C5 E5 G5 B5 | @text \"C7\" C5 E5 G5 Bb5 | @text \"Cm7\" C5 Eb5 G5 Bb5 | @text \"Cm7b5\" C5 Eb5 Gb5 Bb5 |",
+  "labels": []
+ },
+ "b_251": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\n\n@text \"Dm7\" | D5 F5 A5 C6 | @text \"G7\" B4 D5 F5 G5 | @text \"Cmaj7\" C5 E5 G5 B5 | 4C5 ||",
+  "labels": []
+ },
+ "b_ode_c": {
+  "text": "Title=Ode to Joy (tiếng thật, giọng Si giáng trưởng)\nKey=Bb major\nTime=4/4\n\n| D4 D4 Eb4 F4 | F4 Eb4 D4 C4 | Bb3 Bb3 C4 D4 | 1.5D4 0.5C4 2C4 ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "b_ode_a": {
+  "text": "Title=Ode to Joy (viết cho alto sax)\nInstrument=alto sax\nPitch=concert\nKey=Bb major\nTime=4/4\n\n| D4 D4 Eb4 F4 | F4 Eb4 D4 C4 | Bb3 Bb3 C4 D4 | 1.5D4 0.5C4 2C4 ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "p_long": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=60\n\n@mf @text \"thổi đều, đếm 1 2 3 4\" | 4B4 | 4A4 | 4G4 | 4B4 ||",
+  "labels": []
+ },
+ "p_l1": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=70\n\n| B4 A4 G4 Rq | G4 A4 B4 Rq | B4 B4 A4 A4 | 2G4 2B4 | 4G4 ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "p_l2": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=70\n\n| B4 C5 B4 A4 | G4 A4 B4 C5 | 2C5 2B4 | A4 B4 C5 B4 | 4G4 ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "p_l3": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=70\n\n| D4 E4 F4 G4 | A4 B4 C5 Rq | C5 B4 A4 G4 | F4 E4 D4 Rq ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "p_l4": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=70\n\n| D5 E5 F5 G5 | A5 G5 F5 E5 | D5 C5 B4 A4 | 4G4 ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "p_gamG": {
+  "text": "Instrument=alto sax\nTitle=Gam Son trưởng lên xuống\nKey=G major\nTime=4/4\nTempo=80\n\n| G4 A4 B4 C5 | D5 E5 F#5 G5 | F#5 E5 D5 C5 | B4 A4 G4 Rq ||",
+  "labels": [
+   "solf"
+  ]
+ },
+ "p_tongue": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=80\n\n| C5. D5. E5. F5. | (G5 A5 B5 C6) | C6> B5> A5> G5> | (C5 D5) E5. F5. ||",
+  "labels": []
+ },
+ "p_rhythm": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=80\n\n| C5 C5 2C5 | 0.5C5 0.5C5 0.5C5 0.5C5 2C5 | 1.5C5 0.5C5 C5 C5 | 0.5C5 0.5C5 C5 0.5C5 0.5C5 C5 ||",
+  "labels": []
+ },
+ "p_arp": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=80\n\n@text \"C\" | C5 E5 G5 E5 | @text \"F\" F5 A5 C6 A5 | @text \"G\" G4 B4 D5 B4 | @text \"C\" 4C5 ||",
+  "labels": []
+ },
+ "s_hcb": {
+  "text": "Title=Hot Cross Buns\nInstrument=alto sax\nKey=G major\nTime=4/4\nTempo=80\n\n| B4 A4 2G4 | B4 A4 2G4 | 0.5G4 0.5G4 0.5G4 0.5G4 0.5A4 0.5A4 0.5A4 0.5A4 | B4 A4 2G4 ||",
+  "labels": []
+ },
+ "s_mary": {
+  "text": "Title=Mary Had a Little Lamb\nInstrument=alto sax\nKey=G major\nTime=4/4\nTempo=90\n\n| B4 A4 G4 A4 | B4 B4 2B4 | A4 A4 2A4 | B4 D5 2D5 | //\n| B4 A4 G4 A4 | B4 B4 B4 B4 | A4 A4 B4 A4 | 4G4 ||",
+  "labels": [],
+  "mode": "manual"
+ },
+ "s_ode": {
+  "text": "Title=Ode to Joy (Beethoven)\nInstrument=alto sax\nKey=G major\nTime=4/4\nTempo=100\n\n| B4 B4 C5 D5 | D5 C5 B4 A4 | G4 G4 A4 B4 | 1.5B4 0.5A4 2A4 | //\n| B4 B4 C5 D5 | D5 C5 B4 A4 | G4 G4 A4 B4 | 1.5A4 0.5G4 2G4 ||",
+  "labels": [],
+  "mode": "manual"
+ },
+ "s_clair": {
+  "text": "Title=Au clair de la lune\nInstrument=alto sax\nKey=G major\nTime=4/4\nTempo=80\n\n| G4 G4 G4 A4 | 2B4 2A4 | G4 B4 A4 A4 | 4G4 ||",
+  "labels": []
+ },
+ "s_twinkle": {
+  "text": "Title=Twinkle, Twinkle, Little Star\nInstrument=alto sax\nKey=G major\nTime=4/4\nTempo=90\n\n| G4 G4 D5 D5 | E5 E5 2D5 | C5 C5 B4 B4 | A4 A4 2G4 ||",
+  "labels": []
+ },
+ "j_blues": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=100\n\n@text \"gam blues\" | G4 Bb4 C5 Db5 | D5 F5 G5 Rq ||",
+  "labels": [
+   "name"
+  ]
+ },
+ "j_lick": {
+  "text": "Instrument=alto sax\nKey=C major\nTime=4/4\nTempo=120\n\n@text \"Dm7\" | 0.5D5 0.5F5 0.5A5 0.5C6 0.5B5 0.5A5 0.5F5 0.5D5 | @text \"G7\" 0.5B4 0.5D5 0.5F5 0.5G5 0.5F5 0.5D5 0.5B4 0.5G4 | @text \"Cmaj7\" 4C5 ||",
+  "labels": []
+ },
+ "j_swing": {
+  "text": "Key=C major\nTime=4/4\nTempo=120\n\n@text \"viết thẳng\" | 0.5C5 0.5D5 0.5E5 0.5F5 G5 G5 |\n@text \"nốt chùm ba\" | 0.5C5_0.5D5_0.5E5 0.5F5_0.5G5_0.5A5 G5 |",
+  "labels": []
+ },
+ "p_arp2": {
+  "text": "Instrument=alto sax\nKey=G major\nTime=4/4\nTempo=80\n\n@text \"G\" | G4 B4 D5 B4 | @text \"Em\" E4 G4 B4 G4 | @text \"C\" C5 E5 G5 E5 | @text \"D\" D5 F#5 A5 F#5 | @text \"G\" 4G4 ||",
+  "labels": []
+ }
+}
