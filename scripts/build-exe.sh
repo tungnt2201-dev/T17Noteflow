@@ -14,7 +14,7 @@ unzip -q -o "$B/nl.zip" neutralino-win_x64.exe neutralino-linux_x64 -d "$B/bin" 
 chmod +x "$B/bin/"*
 ( cd "$B" && npm pack --silent "@neutralinojs/lib@$NL_VERSION" >/dev/null && tar -xzf neutralinojs-lib-*.tgz && cp package/dist/neutralino.js resources/js/ && rm -rf package neutralinojs-lib-*.tgz )
 # load the client library before the app scripts
-sed -i 's#<script src="core.js"></script>#<script src="js/neutralino.js"></script>\n<script src="core.js"></script>#' "$B/resources/index.html"
+sed -i 's#<script src="core.js#<script src="js/neutralino.js"></script>\n<script src="core.js#' "$B/resources/index.html"
 ( cd "$B" && npx --yes "@neutralinojs/neu@$NEU_VERSION" build --release --embed-resources )
 mkdir -p "$ROOT/dist" && cp "$B/dist/NoteFlowStudio/NoteFlowStudio-win_x64.exe" "$ROOT/dist/NoteFlowStudio.exe"
 echo "Built $ROOT/dist/NoteFlowStudio.exe"

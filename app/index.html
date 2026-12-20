@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="nf-version" content="1.4.0">
 <title>T17 NoteFlow Studio</title>
 <meta name="claude:search" content="A music notation editor demo: type notes as text (key, time signature, bars, durations) and it engraves a professional score on A4 pages. Choose where lines break by clicking a bar, or by a fixed number of bars or notes per line, play it back, and export PDF, SVG, PNG, MusicXML or MIDI. Looks like a desktop score editor with a text pane beside white sheet music pages.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -94,6 +95,8 @@ h3{font:600 15px "Space Grotesk",sans-serif;margin:6px 0 0}
 footer{display:flex;gap:16px;align-items:center;padding:6px 14px;font-size:12.5px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
 footer b{color:var(--ink);font-weight:600}
 footer .tip{margin-left:auto}
+footer .ver{font:600 12px Consolas,"SFMono-Regular",monospace;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 8px}
+footer .ver.stale{background:#ffe3ec;color:#8a0f3c;border-color:#e0206b}
 .toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%) translateY(20px);background:var(--top);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:50;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media(max-width:860px){
@@ -244,6 +247,7 @@ footer .tip{margin-left:auto}
   </main>
 
   <footer>
+    <span class="ver" id="ver" title="Phiên bản và ngày build">v1.4.0 · 20/12/2026</span>
     <span>Giọng <b id="fKey">–</b></span>
     <span>Nhịp <b id="fTime">–</b></span>
     <span><b id="fBars">0</b> ô nhịp</span>
@@ -253,7 +257,7 @@ footer .tip{margin-left:auto}
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script src="core.js?v=1.4.0"></script>
+<script src="app.js?v=1.4.0"></script>
 </body>
 </html>

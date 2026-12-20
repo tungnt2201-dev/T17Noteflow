@@ -400,7 +400,8 @@
     return x.join("\n");
   }
 
-  const api = { noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize };
+  const VERSION = "1.4.0";
+  const api = { version: VERSION, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NoteFlowCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

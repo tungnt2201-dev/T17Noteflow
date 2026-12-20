@@ -2,6 +2,14 @@
 {
   const $ = id => document.getElementById(id);
   const Core = window.NoteFlowCore;
+  const APP_VERSION = "1.4.0";
+  { // make a mixed-up (cached) install obvious instead of failing in strange ways
+    const html = document.querySelector('meta[name="nf-version"]')?.content;
+    if (html !== APP_VERSION || Core.version !== APP_VERSION) {
+      const v = $("ver"); v.classList.add("stale");
+      v.textContent = `v${APP_VERSION} · tệp lẫn phiên bản cũ (trang ${html}, bộ đọc ${Core.version}), nhấn Ctrl+F5`;
+    }
+  }
 
   const SAMPLES = {
     "Bài 1 — D major cơ bản": `Title=Bài 1 — D major cơ bản
