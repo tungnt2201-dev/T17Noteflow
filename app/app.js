@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const Core = window.NoteFlowCore;
-  const APP_VERSION = "1.4.0";
+  const APP_VERSION = "1.5.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -62,7 +62,8 @@ Time=6/8
   // ---------- state ----------
   const S = {
     name: Object.keys(SAMPLES)[0], text: SAMPLES[Object.keys(SAMPLES)[0]],
-    mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0, labels: []
+    mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0, labels: [],
+    gap: "7", fit: "fixed", fitMin: 60, fitMax: 120, sound: "saxC", prog: "off", speed: 1, loop: 0, loopN: 2, range: null, libId: null
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem("nf-studio") || "{}")); } catch (e) {}
   S.zoom = 0; // always fit the page to the window on open
@@ -75,7 +76,7 @@ Time=6/8
     if (NL) { clearTimeout(persistT); persistT = setTimeout(() => Neutralino.storage.setData("state", JSON.stringify(S)).catch(() => {}), 600); }
   };
 
-  let tk = null, score = null, xml = "", svgs = [], measureEls = [], breaks = [];
+  let tk = null, score = null, xml = "", svgs = [], measureEls = [], breaks = [], scoreInstr = null;
 
   // ---------- small UI helpers ----------
   const toastEl = $("toast"); let toastT;
@@ -85,13 +86,15 @@ Time=6/8
   // ---------- controls ----------
   const src = $("src");
   const sample = $("sample");
-  sample.innerHTML = Object.keys(SAMPLES).map(k => `<option>${esc(k)}</option>`).join("") + `<option value="">— Bài của tôi —</option>`;
+  sample.innerHTML = Object.keys(SAMPLES).map(k => `<option>${esc(k)}</option>`).join("") + `<option value="">— Đang soạn —</option>`;
   function applyState() {
     sample.value = SAMPLES[S.name] && SAMPLES[S.name] === S.text ? S.name : "";
     src.value = S.text;
     setDocName(S.name);
     $("nPer").value = S.n; $("paper").value = S.paper; $("staff").value = S.staff; $("font").value = S.font;
     $("autoBeam").checked = S.autoBeam; $("bpm").value = S.bpm;
+    $("gap").value = S.gap; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; $("sound").value = S.sound; $("loopN").value = S.loopN;
+    syncFit(); syncTransport();
   }
   function setDocName(n) {
     $("docName").textContent = n || "Bài chưa đặt tên";
@@ -124,11 +127,20 @@ Time=6/8
   $("nPer").oninput = e => { S.n = Math.max(1, +e.target.value || 1); schedule(); };
   $("paper").onchange = e => { S.paper = e.target.value; schedule(0); };
   $("staff").onchange = e => { S.staff = e.target.value; schedule(0); };
+  $("gap").onchange = e => { S.gap = e.target.value; schedule(0); };
+  function syncFit() {
+    document.querySelectorAll("#fitSeg button").forEach(b => b.classList.toggle("on", b.dataset.f === S.fit));
+    $("fixedWrap").style.display = S.fit === "fixed" ? "" : "none";
+    $("fitWrap").style.display = S.fit === "fixed" ? "none" : "";
+  }
+  document.querySelectorAll("#fitSeg button").forEach(b => b.onclick = () => { S.fit = b.dataset.f; syncFit(); schedule(0); });
+  $("fitMin").onchange = e => { S.fitMin = Math.min(200, Math.max(30, +e.target.value || 60)); if (S.fitMin > S.fitMax) S.fitMax = S.fitMin; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; schedule(0); };
+  $("fitMax").onchange = e => { S.fitMax = Math.min(250, Math.max(30, +e.target.value || 120)); if (S.fitMax < S.fitMin) S.fitMin = S.fitMax; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; schedule(0); };
   $("font").onchange = e => { S.font = e.target.value; schedule(0); };
   $("autoBeam").onchange = e => { S.autoBeam = e.target.checked; schedule(0); };
   $("bpm").oninput = e => { S.bpm = Math.min(300, Math.max(20, +e.target.value || 80)); schedule(); };
   src.oninput = () => { S.text = src.value; if (sample.value && SAMPLES[sample.value] !== src.value) { sample.value = ""; S.name = titleOf(src.value); setDocName(S.name); } schedule(); };
-  sample.onchange = () => { if (!sample.value) return; S.name = sample.value; src.value = S.text = SAMPLES[sample.value]; setDocName(S.name); schedule(0); };
+  sample.onchange = () => { if (!sample.value) return; S.libId = null; $("lib").value = ""; S.name = sample.value; src.value = S.text = SAMPLES[sample.value]; setDocName(S.name); schedule(0); };
 
   function insertAtCursor(str) {
     const a = src.selectionStart, b = src.selectionEnd;
@@ -160,17 +172,44 @@ Time=6/8
     if (!score.measures.length) { $("pages").innerHTML = '<div class="loading">Chưa có nốt nào. Gõ thử: <code>| C4 D4 E4 F4 |</code></div>'; setStatus("", "Trống"); return; }
     breaks = Core.computeBreaks(score, S.mode, S.n);
     xml = Core.toMusicXML(score, { breaks, labels: S.labels || [] });
+    scoreInstr = score.instr || null;
     const [pw, ph] = PAPER[S.paper];
-    tk.setOptions({
-      pageWidth: pw, pageHeight: ph, scale: 100, unit: UNIT[S.staff] || 9,
+    const optsFor = pct => ({
+      pageWidth: pw, pageHeight: ph, scale: 100, unit: 9 * pct / 100,
       pageMarginTop: 120, pageMarginBottom: 120, pageMarginLeft: 140, pageMarginRight: 140,
       breaks: S.mode === "auto" ? "auto" : "smart", breaksSmartSb: 0, adjustPageHeight: false, svgViewBox: true,
       footer: "none", header: "auto", font: S.font, fontTextLiberation: true,
-      spacingSystem: 14, spacingLinear: 0.25, spacingNonLinear: 0.6, minLastJustification: 0.6,
+      spacingSystem: +S.gap || 7, spacingLinear: 0.25, spacingNonLinear: 0.6, minLastJustification: 0.6,
       justifyVertically: false, mnumInterval: 0, svgHtml5: true, lyricSize: 3.4, lyricTopMinMargin: 3
     });
-    const ok = tk.loadData(xml);
-    if (!ok) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return; }
+    const countSys = () => { let c = 0; for (let p = 1; p <= tk.getPageCount(); p++) c += new DOMParser().parseFromString(tk.renderToSVG(p), "image/svg+xml").querySelectorAll("g.system").length; return c; };
+    let lastPct = null;
+    const engrave = pct => { lastPct = pct; tk.setOptions(optsFor(pct)); return tk.loadData(xml); };
+    // largest whole-percent size in [lo, hi] for which ok() holds (ok is monotone: smaller size always fits better)
+    const largest = (lo, hi, ok) => {
+      engrave(hi); if (ok()) return { pct: hi, fits: true };
+      engrave(lo); if (!ok()) return { pct: lo, fits: false };
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; engrave(mid); if (ok()) lo = mid; else hi = mid; }
+      return { pct: lo, fits: true };
+    };
+    let pct = { 35: 100 * 7.5 / 9, 42: 100, 50: 100 * 10.5 / 9, 60: 100 * 12 / 9 }[S.staff] || 100, fitNote = "";
+    if (S.fit === "page" || (S.fit === "width" && S.mode !== "auto")) {
+      const lo = Math.min(S.fitMin, S.fitMax), hi = Math.max(S.fitMin, S.fitMax);
+      let r;
+      if (S.fit === "page") {
+        r = largest(lo, hi, () => tk.getPageCount() <= 1);
+        fitNote = r.fits ? `đang dùng ${r.pct}%` : `đã co tối thiểu ${r.pct}% mà vẫn cần ${(engrave(r.pct), tk.getPageCount())} trang`;
+      } else {
+        const want = breaks.slice(0, -1).filter(Boolean).length + 1;
+        r = largest(lo, hi, () => countSys() <= want);
+        fitNote = r.fits ? `đang dùng ${r.pct}%` : `dòng còn quá dài ở mức ${r.pct}%, nên giảm số ô nhịp mỗi dòng`;
+      }
+      pct = r.pct;
+    } else if (S.fit === "width") fitNote = "chế độ Tự động đã tự vừa chiều rộng";
+    $("fitUsed").textContent = fitNote ? "→ " + fitNote : "";
+    if (lastPct !== pct || true) engrave(pct);
+    const ok = true;
+    if (!tk.getPageCount()) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return; }
     const n = tk.getPageCount();
     svgs = [];
     for (let p = 1; p <= n; p++) svgs.push(tk.renderToSVG(p));
@@ -178,6 +217,7 @@ Time=6/8
     box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${Math.round(pw / 2100 * 820 * S.zoom)}px">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
     measureEls = [...box.querySelectorAll("g.measure")];
     measureEls.forEach((g, i) => { g.dataset.i = i; g.classList.toggle("brk", !!breaks[i]); });
+    clampRange(); drawRange();
 
     $("fKey").textContent = score.key.label; $("fTime").textContent = `${score.time.beats}/${score.time.unit}`;
     $("fBars").textContent = score.measures.length; $("fPages").textContent = n;
@@ -227,63 +267,247 @@ Time=6/8
   if (!S.zoom) { S.zoom = 1; requestAnimationFrame(() => $("zFit").onclick()); }
   applyZoom();
 
-  // ---------- playback ----------
-  let ac = null, playing = false, raf = 0, events = [], startAt = 0, lit = new Set();
+  // ---------- sound ----------
+  const SAX = {
+    saxC: { lvl: .27, att: .06, h: [.7, 1, .75, .35, .3, .2, .12, .08, .05, .03], det: [[0, .8], [4, .3]], scoop: .985, vr: 5.6, vd: .25, vd2: .016, lp0: 1100, lp1: 2000, lp2: 1700, f1: 650, g1: 9, f2: 1300, g2: 5, nf: 2000, nb: .05, ns: .008 },
+    saxB: { lvl: .30, att: .05, h: [1, .8, .9, .5, .45, .3, .22, .15, .1, .07, .05, .03], det: [[0, .8], [5, .35]], scoop: .97, vr: 5.2, vd: .4, vd2: .012, lp0: 1500, lp1: 2800, lp2: 2300, f1: 800, g1: 7, f2: 1700, g2: 4, nf: 2500, nb: .07, ns: .01 }
+  };
+  let ac = null, master = null, noiseBuf = null, playing = false, raf = 0, queue = [], lit = new Set(), prog = null, runId = 0;
   const byId = id => document.querySelector(`#pages [data-id="${id}"]`) || document.getElementById(id);
-  function midiFreq(m) { return 440 * 2 ** ((m - 69) / 12); }
-  function voice(t, f, dur) {
-    const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
-    o1.type = "triangle"; o2.type = "sine"; o1.frequency.value = f; o2.frequency.value = f * 2;
-    lp.type = "lowpass"; lp.frequency.value = 2400;
-    const g2 = ac.createGain(); g2.gain.value = 0.25;
-    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(ac.destination);
-    const end = t + Math.max(0.08, dur);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.28, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.12, t + 0.25); g.gain.setValueAtTime(0.12, end - 0.03);
-    g.gain.linearRampToValueAtTime(0, end + 0.05);
-    o1.start(t); o2.start(t); o1.stop(end + 0.1); o2.stop(end + 0.1);
+  const midiFreq = m => 440 * 2 ** ((m - 69) / 12);
+  function ensureAC() {
+    if (ac) return;
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0.9;
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+    master.connect(comp); comp.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function voiceSax(P, t, fr, dur) {
+    const end = t + Math.max(.1, dur * 0.97);
+    const amp = ac.createGain(); amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(P.lvl, t + P.att); amp.gain.linearRampToValueAtTime(P.lvl * .8, t + .25);
+    amp.gain.setValueAtTime(P.lvl * .8, Math.max(t + .26, end - .05)); amp.gain.linearRampToValueAtTime(0, end + .06);
+    const mix = ac.createGain();
+    const wave = ac.createPeriodicWave(new Float32Array(P.h.length + 1), new Float32Array([0, ...P.h]));
+    for (const [det, gn] of P.det) {
+      const o = ac.createOscillator(); o.setPeriodicWave(wave); o.detune.value = det;
+      o.frequency.setValueAtTime(fr * P.scoop, t); o.frequency.exponentialRampToValueAtTime(fr, t + .07);
+      const og = ac.createGain(); og.gain.value = gn; o.connect(og); og.connect(mix); o.start(t); o.stop(end + .12);
+      const lfo = ac.createOscillator(); lfo.frequency.value = P.vr; const lg = ac.createGain();
+      lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + P.vd); lg.gain.linearRampToValueAtTime(fr * P.vd2, t + P.vd + .5);
+      lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(end + .12);
+    }
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(P.lp0, t); lp.frequency.linearRampToValueAtTime(P.lp1, t + .08); lp.frequency.linearRampToValueAtTime(P.lp2, t + .4); lp.Q.value = .7;
+    const f1 = ac.createBiquadFilter(); f1.type = "peaking"; f1.frequency.value = P.f1; f1.Q.value = 2; f1.gain.value = P.g1;
+    const f2 = ac.createBiquadFilter(); f2.type = "peaking"; f2.frequency.value = P.f2; f2.Q.value = 1.8; f2.gain.value = P.g2;
+    const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140;
+    mix.connect(lp); lp.connect(f1); f1.connect(f2); f2.connect(hp); hp.connect(amp); amp.connect(master);
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true;
+    const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = P.nf; bp.Q.value = .8;
+    const ng = ac.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(P.nb, t + .02); ng.gain.exponentialRampToValueAtTime(P.ns, t + .18);
+    ng.gain.setValueAtTime(P.ns, Math.max(t + .19, end - .04)); ng.gain.linearRampToValueAtTime(0, end + .05);
+    ns.connect(bp); bp.connect(ng); ng.connect(master); ns.start(t); ns.stop(end + .1);
+  }
+  function voicePiano(t, f, dur) {
+    const amps = [1, .55, .38, .24, .15, .1, .07, .045], base = Math.min(3, Math.max(.7, 2.6 * (261 / f) ** .6));
+    const end = t + Math.max(.12, dur), rel = .22;
+    const out = ac.createGain(); out.gain.setValueAtTime(.2, t); out.gain.setValueAtTime(.2, end); out.gain.linearRampToValueAtTime(0, end + rel);
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = Math.min(9000, f * 9); out.connect(lp); lp.connect(master);
+    amps.forEach((a, i) => {
+      const k = i + 1, o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine"; o.frequency.value = f * k * (1 + 0.0003 * k * k);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .004); g.gain.exponentialRampToValueAtTime(a * .0008, t + base / (k ** .6) + .05);
+      o.connect(g); g.connect(out); o.start(t); o.stop(end + rel + .05);
+    });
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf; const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(6000, f * 4);
+    const ng = ac.createGain(); ng.gain.setValueAtTime(.12, t); ng.gain.exponentialRampToValueAtTime(.001, t + .03);
+    ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start(t); ns.stop(t + .05);
+  }
+  function voice(t, f, dur) { if (S.sound === "piano") voicePiano(t, f, dur); else voiceSax(SAX[S.sound] || SAX.saxC, t, f, dur); }
+
+  // ---------- playback range ----------
+  const hasPickup = () => !!(score && score.measures[0] && score.measures[0].pickup);
+  const barNo = i => i + (hasPickup() ? 0 : 1);
+  const barIdx = no => no - (hasPickup() ? 0 : 1);
+  function clampRange() {
+    const n = score ? score.measures.length : 0;
+    if (S.range && n) {
+      let { from, to } = S.range;
+      from = Math.min(Math.max(0, from), n - 1); to = Math.min(Math.max(from, to), n - 1);
+      S.range = from === 0 && to === n - 1 ? null : { from, to };
+    }
+    $("rFrom").min = $("rTo").min = barNo(0); $("rFrom").max = $("rTo").max = n ? barNo(n - 1) : 1;
+    $("rFrom").value = S.range ? barNo(S.range.from) : ""; $("rTo").value = S.range ? barNo(S.range.to) : "";
+  }
+  function layerOf(page) { let l = page.querySelector(":scope > .pf-layer.r"); if (!l) { l = document.createElement("div"); l.className = "pf-layer r"; page.appendChild(l); } return l; }
+  function staffBox(m) {
+    const ls = [...m.querySelectorAll("g.staff > path")]; const f = ls[0].getBoundingClientRect(), l = ls[ls.length - 1].getBoundingClientRect();
+    return { l: f.left, r: f.right, t: f.top, b: l.bottom };
+  }
+  function drawRange() {
+    document.querySelectorAll("#pages .pf-layer.r").forEach(x => x.remove());
+    measureEls.forEach(g => g.classList.remove("out"));
+    if (!S.range || !measureEls.length) return;
+    measureEls.forEach((g, i) => g.classList.toggle("out", i < S.range.from || i > S.range.to));
+    const mk = (idx, kind) => {
+      const g = measureEls[idx]; if (!g) return; const page = g.closest(".page"), pr = page.getBoundingClientRect(), b = staffBox(g), lay = layerOf(page);
+      const pct = (v, tot) => (v / tot * 100) + "%";
+      const x = (kind === "s" ? b.l : b.r) - pr.left;
+      const line = document.createElement("div"); line.className = "rline";
+      line.style.cssText = `left:calc(${pct(x, pr.width)} - 1.5px);top:${pct(b.t - pr.top - 22, pr.height)};height:${pct(b.b - b.t + 44, pr.height)}`;
+      const fl = document.createElement("div"); fl.className = "rflag" + (kind === "e" ? " e" : ""); fl.textContent = kind === "s" ? "▶ Bắt đầu" : "Kết thúc ■";
+      fl.style.cssText = `left:${pct(x, pr.width)};top:${pct(b.t - pr.top - 22, pr.height)}`;
+      lay.append(line, fl);
+    };
+    mk(S.range.from, "s"); mk(S.range.to, "e");
+  }
+  function setRange(from, to) { S.range = from == null ? null : { from, to }; clampRange(); drawRange(); persist(); }
+  $("rFrom").onchange = () => { const f = $("rFrom").value === "" ? null : barIdx(+$("rFrom").value), t = $("rTo").value === "" ? null : barIdx(+$("rTo").value); const n = score.measures.length; setRange(f == null && t == null ? null : f ?? 0, t ?? n - 1); };
+  $("rTo").onchange = $("rFrom").onchange;
+  $("rClear").onclick = () => setRange(null);
+  // right click a measure: set start / end of playback
+  const ctx = $("ctx");
+  function hideCtx() { ctx.hidden = true; }
+  $("pages").addEventListener("contextmenu", e => {
+    const g = e.target.closest("g.measure") || measureAt(e.clientX, e.clientY); if (!g || !score) return;
+    e.preventDefault(); const i = +g.dataset.i, n = score.measures.length, cur = S.range || { from: 0, to: n - 1 };
+    ctx.innerHTML = `<div class="t">Ô nhịp ${barNo(i)}</div><button data-a="s">▶ Bắt đầu phát từ ô nhịp ${barNo(i)}</button><button data-a="e">■ Kết thúc phát ở ô nhịp ${barNo(i)}</button><button data-a="c">✕ Phát cả bài</button>`;
+    ctx.hidden = false; ctx.style.left = Math.min(e.clientX, innerWidth - 280) + "px"; ctx.style.top = Math.min(e.clientY, innerHeight - 160) + "px";
+    ctx.onclick = ev => {
+      const a = ev.target.dataset.a; if (!a) return; hideCtx();
+      if (a === "s") setRange(i, Math.max(i, cur.to)); else if (a === "e") setRange(Math.min(i, cur.from), i); else setRange(null);
+    };
+  });
+  document.addEventListener("click", hideCtx); document.addEventListener("keydown", e => { if (e.key === "Escape") hideCtx(); });
+
+  // ---------- transport controls ----------
+  function syncTransport() {
+    document.querySelectorAll("#loopSeg button").forEach(b => b.classList.toggle("on", (b.dataset.lp === "n" ? S.loop > 1 : +b.dataset.lp === S.loop)));
+    document.querySelectorAll("#speedSeg button").forEach(b => b.classList.toggle("on", +b.dataset.sp === S.speed));
+    document.querySelectorAll("#progSeg button").forEach(b => b.classList.toggle("on", b.dataset.pg === S.prog));
+  }
+  document.querySelectorAll("#loopSeg button").forEach(b => b.onclick = () => { S.loop = b.dataset.lp === "n" ? Math.max(2, S.loopN | 0) : +b.dataset.lp; syncTransport(); persist(); });
+  $("loopN").onchange = e => { S.loopN = Math.min(99, Math.max(2, +e.target.value || 2)); e.target.value = S.loopN; if (S.loop > 1) S.loop = S.loopN; syncTransport(); persist(); };
+  document.querySelectorAll("#speedSeg button").forEach(b => b.onclick = () => { S.speed = +b.dataset.sp; syncTransport(); persist(); });
+  document.querySelectorAll("#progSeg button").forEach(b => b.onclick = () => { S.prog = b.dataset.pg; syncTransport(); persist(); if (playing) { clearProg(); buildProg(); } });
+  $("sound").onchange = e => { S.sound = e.target.value; persist(); if (!playing) preview(); };
+  $("tStop").onclick = () => stop();
+  $("tRew").onclick = () => { const r = S.range; if (r) { const g = measureEls[r.from]; g && g.scrollIntoView({ block: "center" }); } else $("desk").scrollTo({ top: 0 }); };
+  // short audition of the chosen sound
+  function preview() {
+    try { ensureAC(); ac.resume(); } catch (e) { return; }
+    const t = ac.currentTime + .05; [64, 67, 71].forEach((m, i) => voice(t + i * .42, midiFreq(m), .38));
+    setTimeout(() => { if (!playing && ac) { ac.close(); ac = null; } }, 2500);
+  }
+
+  // ---------- note progress fill ----------
+  function clearProg() { document.querySelectorAll("#pages .pf-layer.p").forEach(x => x.remove()); prog = null; }
+  function buildProg() {
+    clearProg(); if (S.prog === "off" || !timeline) return;
+    prog = new Map();
+    const items = [];
+    timeline.forEach(m => m.notes.forEach(n => {
+      const el = byId(n.id); if (!el) return; const r = el.getBoundingClientRect(), sys = el.closest("g.system"), page = el.closest(".page");
+      if (!sys || !page) return; items.push({ id: n.id, x: r.left, sys, page });
+    }));
+    const bySys = new Map(); items.forEach(it => { (bySys.get(it.sys) || bySys.set(it.sys, []).get(it.sys)).push(it); });
+    bySys.forEach((arr, sys) => {
+      arr.sort((a, b) => a.x - b.x);
+      const page = arr[0].page, pr = page.getBoundingClientRect(), lay = (() => { let l = page.querySelector(":scope > .pf-layer.p"); if (!l) { l = document.createElement("div"); l.className = "pf-layer p"; page.appendChild(l); } return l; })();
+      const ms = [...sys.querySelectorAll("g.measure")], first = staffBox(ms[0]), last = staffBox(ms[ms.length - 1]), sb = sys.getBoundingClientRect();
+      const pct = (v, tot) => (v / tot * 100) + "%";
+      arr.forEach((it, i) => {
+        const x0 = it.x - 4, x1 = (arr[i + 1] ? arr[i + 1].x - 8 : last.r - 2), w = Math.max(x1 - x0, 8);
+        const box = document.createElement("div"), fill = document.createElement("i");
+        if (S.prog === "under") { box.className = "pfA"; box.style.cssText = `left:${pct(x0 - pr.left, pr.width)};width:${pct(w, pr.width)};top:${pct(sb.bottom - pr.top + 4, pr.height)}`; }
+        else { box.className = "pfB"; box.style.cssText = `left:${pct(x0 - pr.left, pr.width)};width:${pct(w, pr.width)};top:${pct(first.t - pr.top - 22, pr.height)};height:${pct(first.b - first.t + 70, pr.height)}`; }
+        box.appendChild(fill); lay.appendChild(box); prog.set(it.id, fill);
+      });
+    });
+  }
+  const setFill = (id, f) => { const el = prog && prog.get(id); if (el) { f = Math.max(0, Math.min(1, f)); el.style.width = f * 100 + "%"; el.style.borderRightWidth = f > 0 && f < 1 ? "3px" : "0"; } };
+
+  // ---------- playback ----------
+  let timeline = null;
+  function buildTimeline() {
+    const tm = tk.renderToTimemap({ includeMeasures: true, includeRests: true });
+    const idOf = g => g.dataset.id || g.id, mIdx = new Map(measureEls.map((g, i) => [idOf(g), i]));
+    const starts = [], on = {}, off = {}; let tEnd = 0;
+    for (const ev of tm) {
+      tEnd = Math.max(tEnd, ev.tstamp);
+      if (ev.measureOn != null && mIdx.has(ev.measureOn)) starts[mIdx.get(ev.measureOn)] = ev.tstamp;
+      (ev.on || []).forEach(id => on[id] = ev.tstamp); (ev.off || []).forEach(id => off[id] = ev.tstamp);
+    }
+    const tl = measureEls.map((g, i) => ({ start: (starts[i] ?? 0) / 1000, end: ((i + 1 < measureEls.length ? starts[i + 1] : tEnd) ?? tEnd) / 1000, notes: [] }));
+    const shift = scoreInstr ? scoreInstr.semis : 0;
+    for (const id of Object.keys(on)) {
+      const el = byId(id), g = el && el.closest("g.measure"); if (!g) continue;
+      const m = tl[+g.dataset.i]; if (!m) continue;
+      const v = tk.getMIDIValuesForElement(id) || {};
+      m.notes.push({ id, on: on[id] / 1000, off: (off[id] ?? on[id]) / 1000, pitch: v.pitch > 0 ? v.pitch + shift : 0, dur: (v.duration || 0) / 1000 });
+    }
+    return tl;
+  }
+  function scheduleLoop(base, passNo) {
+    const r = S.range || { from: 0, to: score.measures.length - 1 };
+    const seq = Core.playOrder(score.measures, r.from, r.to), sp = 1 / S.speed;
+    let acc = 0;
+    queue.push({ t: base, type: "reset" });
+    for (const i of seq) {
+      const m = timeline[i]; if (!m) continue;
+      for (const n of m.notes) {
+        const ton = base + (acc + n.on - m.start) * sp, toff = base + (acc + Math.min(n.off, m.end) - m.start) * sp;
+        if (n.pitch > 0 && n.dur > 0) voice(ton, midiFreq(n.pitch), n.dur * sp);
+        queue.push({ t: ton, type: "on", id: n.id, toff, ton });
+        queue.push({ t: toff, type: "off", id: n.id });
+      }
+      acc += m.end - m.start;
+    }
+    queue.sort((a, b) => a.t - b.t);
+    return base + acc * sp;
   }
   function play() {
     if (!tk || !score) return;
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { toast("Trình duyệt không cho phát âm thanh"); return; }
-    const tm = tk.renderToTimemap({ includeMeasures: false });
-    events = [];
+    try { ensureAC(); ac.resume(); } catch (e) { toast("Trình duyệt không cho phát âm thanh"); return; }
+    timeline = buildTimeline(); queue = []; passes = 1; active = new Map();
     const t0 = ac.currentTime + 0.15;
-    for (const ev of tm) {
-      for (const id of ev.on || []) {
-        const v = tk.getMIDIValuesForElement(id);
-        if (v && v.pitch > 0 && v.duration > 0) voice(t0 + ev.tstamp / 1000, midiFreq(v.pitch), v.duration / 1000);
-      }
-      events.push({ t: ev.tstamp / 1000, on: ev.on || [], off: ev.off || [] });
-    }
-    startAt = t0; playing = true; $("btnPlay").textContent = "■ Dừng";
-    let idx = 0;
+    passEnd = scheduleLoop(t0, 1); nextScheduled = false;
+    buildProg();
+    playing = true; setPlayBtn(true);
+    const my = ++runId;
     const tick = () => {
-      if (!playing) return;
-      const now = ac.currentTime - startAt;
-      while (idx < events.length && events[idx].t <= now) {
-        const ev = events[idx++];
-        ev.off.forEach(id => { byId(id)?.classList.remove("playing"); lit.delete(id); });
-        ev.on.forEach(id => { const el = byId(id); if (el) { el.classList.add("playing"); lit.add(id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } });
+      if (!playing || my !== runId) return;
+      const now = ac.currentTime;
+      while (queue.length && queue[0].t <= now) {
+        const ev = queue.shift();
+        if (ev.type === "reset") { lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); active.clear(); if (prog) prog.forEach(el => el.style.width = "0%"); }
+        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); }
+        else { byId(ev.id)?.classList.remove("playing"); lit.delete(ev.id); setFill(ev.id, 1); active.delete(ev.id); }
       }
-      if (idx >= events.length) { stop(); return; }
+      active.forEach((ev, id) => setFill(id, (now - ev.ton) / Math.max(.001, ev.toff - ev.ton)));
+      if (!nextScheduled && (S.loop === -1 || passes < S.loop) && now > passEnd - 0.5) { passes++; passEnd = scheduleLoop(passEnd, passes); }
+      else if (!queue.length && now > passEnd && !(S.loop === -1 || passes < S.loop)) { stop(); return; }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
+  let passes = 1, passEnd = 0, nextScheduled = false, active = new Map();
+  function setPlayBtn(on) { const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
   function scrollIntoViewIfNeeded(el) {
     const r = el.getBoundingClientRect(), d = $("desk").getBoundingClientRect();
     if (r.top < d.top + 40 || r.bottom > d.bottom - 40) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function stop() {
-    playing = false; cancelAnimationFrame(raf); $("btnPlay").textContent = "▶ Phát";
-    lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear();
+    playing = false; runId++; cancelAnimationFrame(raf); setPlayBtn(false); queue = [];
+    lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); clearProg(); active = new Map();
     if (ac) { ac.close(); ac = null; }
   }
   $("btnPlay").onclick = () => playing ? stop() : play();
   document.addEventListener("keydown", e => {
     if (e.code === "Space" && document.activeElement !== src && !/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); playing ? stop() : play(); }
-    if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveSource(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); libSave(false); }
     if ((e.ctrlKey || e.metaKey) && e.key === "o") { e.preventDefault(); $("btnOpen").click(); }
     if ((e.ctrlKey || e.metaKey) && e.key === "p" && !$("btnPrint").hidden) { e.preventDefault(); window.print(); }
   });
@@ -328,11 +552,66 @@ Time=6/8
   const baseName = () => (titleOf(src.value) || "ban-nhac").replace(/[\\/:*?"<>|]+/g, "").trim() || "ban-nhac";
 
   function saveSource() { saveFile(baseName() + ".txt", src.value); }
-  $("btnSave").onclick = saveSource;
-  $("btnNew").onclick = () => { sample.value = ""; S.name = "Bài mới"; src.value = S.text = "Title=Bài mới\nKey=C major\nTime=4/4\nTempo=90\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |\n"; setDocName(S.name); src.focus(); schedule(0); };
+  $("btnSave").onclick = () => libSave(false);
+
+  // ---------- my library (songs the user composed) ----------
+  let lib = [];
+  try { lib = JSON.parse(localStorage.getItem("nf-lib") || "[]"); } catch (e) {}
+  let libT;
+  function libPersist() {
+    try { localStorage.setItem("nf-lib", JSON.stringify(lib)); } catch (e) {}
+    if (NL) { clearTimeout(libT); libT = setTimeout(() => Neutralino.storage.setData("lib", JSON.stringify(lib)).catch(() => {}), 300); }
+  }
+  function libRender() {
+    const sel = $("lib");
+    sel.innerHTML = `<option value="">Thư viện của tôi (${lib.length} bài)</option>` + lib.slice().sort((a, b) => b.ts - a.ts).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+    sel.value = lib.some(x => x.id === S.libId) ? S.libId : "";
+  }
+  // small in-page dialog (window.prompt is not available in every shell)
+  function ask({ title, text = "", value = null, ok = "OK" }) {
+    return new Promise(res => {
+      $("dlgT").textContent = title; $("dlgP").textContent = text; $("dlgP").hidden = !text;
+      const inp = $("dlgIn"); inp.hidden = value === null; inp.value = value ?? ""; $("dlgOk").textContent = ok;
+      const dlg = $("dlg"); dlg.hidden = false; (value === null ? $("dlgOk") : inp).focus(); if (value !== null) inp.select();
+      const done = v => { dlg.hidden = true; $("dlgOk").onclick = $("dlgNo").onclick = inp.onkeydown = null; res(v); };
+      $("dlgOk").onclick = () => done(value === null ? true : inp.value.trim() || null);
+      $("dlgNo").onclick = () => done(null);
+      inp.onkeydown = e => { if (e.key === "Enter") $("dlgOk").click(); if (e.key === "Escape") done(null); };
+    });
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  async function libSave(asNew) {
+    const cur = lib.find(x => x.id === S.libId);
+    if (cur && !asNew) { cur.text = src.value; cur.ts = Date.now(); libPersist(); libRender(); toast(`Đã lưu "${cur.name}" vào thư viện`); return; }
+    const name = await ask({ title: asNew && cur ? "Lưu thành bài mới" : "Lưu bài vào thư viện", text: "Đặt tên cho bài này:", value: titleOf(src.value) === "Bài chưa đặt tên" ? "" : titleOf(src.value), ok: "Lưu" });
+    if (!name) return;
+    const dup = lib.find(x => x.name === name);
+    if (dup && !(await ask({ title: "Đã có bài tên này", text: `Ghi đè bài "${name}" trong thư viện?`, ok: "Ghi đè" }))) return;
+    if (dup) { dup.text = src.value; dup.ts = Date.now(); S.libId = dup.id; }
+    else { const it = { id: uid(), name, text: src.value, ts: Date.now() }; lib.push(it); S.libId = it.id; }
+    S.name = name; setDocName(name); sample.value = ""; libPersist(); libRender(); persist(); toast(`Đã lưu "${name}" vào thư viện`);
+  }
+  $("libSave").onclick = () => libSave(false);
+  $("libSaveAs").onclick = () => libSave(true);
+  $("lib").onchange = e => {
+    const it = lib.find(x => x.id === e.target.value); if (!it) return;
+    S.libId = it.id; S.name = it.name; src.value = S.text = it.text; sample.value = ""; setDocName(it.name); setRange(null); schedule(0); toast(`Đã mở "${it.name}"`);
+  };
+  $("libRename").onclick = async () => {
+    const it = lib.find(x => x.id === S.libId); if (!it) { toast("Chọn một bài trong thư viện trước"); return; }
+    const n = await ask({ title: "Đổi tên bài", value: it.name, ok: "Đổi tên" }); if (!n) return;
+    it.name = n; S.name = n; setDocName(n); libPersist(); libRender();
+  };
+  $("libDel").onclick = async () => {
+    const it = lib.find(x => x.id === S.libId); if (!it) { toast("Chọn một bài trong thư viện trước"); return; }
+    if (!(await ask({ title: "Xóa bài khỏi thư viện?", text: `"${it.name}" sẽ bị xóa khỏi thư viện (nội dung đang soạn vẫn giữ nguyên).`, ok: "Xóa" }))) return;
+    lib = lib.filter(x => x !== it); S.libId = null; libPersist(); libRender(); toast("Đã xóa khỏi thư viện");
+  };
+  libRender();
+  $("btnNew").onclick = () => { S.libId = null; $("lib").value = ""; sample.value = ""; S.name = "Bài mới"; src.value = S.text = "Title=Bài mới\nKey=C major\nTime=4/4\nTempo=90\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |\n"; setDocName(S.name); src.focus(); schedule(0); };
   function openText(t) {
     if (/<score-partwise|<score-timewise/.test(t)) { toast("Chưa hỗ trợ mở MusicXML: hãy mở file .txt nguồn NoteFlow"); return; }
-    sample.value = ""; src.value = S.text = t; S.name = titleOf(t); setDocName(S.name); schedule(0);
+    S.libId = null; $("lib").value = ""; sample.value = ""; src.value = S.text = t; S.name = titleOf(t); setDocName(S.name); schedule(0);
   }
   $("btnOpen").onclick = async () => {
     if (!NL) return $("fileIn").click();
@@ -359,7 +638,27 @@ Time=6/8
     return loaded[url] ||= new Promise((res, rej) => { const s = document.createElement("script"); s.src = url; s.onload = res; s.onerror = () => rej(new Error("Không tải được " + url)); document.head.appendChild(s); });
   }
   const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-  const midiBytes = () => b64ToBytes(tk.renderToMIDI());
+  // MIDI plays at sounding pitch: shift every note by the instrument's transposition (alto sax: -9 semitones)
+  function shiftMidi(b, semis) {
+    const out = b.slice(); let p = 0; const u32 = o => (out[o] << 24 | out[o + 1] << 16 | out[o + 2] << 8 | out[o + 3]) >>> 0;
+    p = 8 + u32(4);
+    while (p + 8 <= out.length && String.fromCharCode(out[p], out[p + 1], out[p + 2], out[p + 3]) === "MTrk") {
+      const len = u32(p + 4); let q = p + 8, run = 0; const end = q + len;
+      while (q < end) {
+        while (out[q] & 0x80) q++; q++; // delta time
+        let st = out[q];
+        if (st < 0x80) st = run; else q++;
+        if (st === 0xFF) { q++; let l = 0; do { l = (l << 7) | (out[q] & 0x7f); } while (out[q++] & 0x80); q += l; continue; }
+        if (st === 0xF0 || st === 0xF7) { let l = 0; do { l = (l << 7) | (out[q] & 0x7f); } while (out[q++] & 0x80); q += l; continue; }
+        run = st; const hi = st & 0xF0;
+        if (hi === 0x90 || hi === 0x80 || hi === 0xA0) { if ((st & 0x0F) !== 9) out[q] = Math.min(127, Math.max(0, out[q] + semis)); q += 2; }
+        else if (hi === 0xC0 || hi === 0xD0) q += 1; else q += 2;
+      }
+      p = end;
+    }
+    return out;
+  }
+  const midiBytes = () => { const b = b64ToBytes(tk.renderToMIDI()); return scoreInstr ? shiftMidi(b, scoreInstr.semis) : b; };
 
   async function doExport(kind) {
     if (!tk || !svgs.length) return;
@@ -382,6 +681,8 @@ Time=6/8
       } else if (kind === "musicxml") {
         const r = await saveFile(name + ".musicxml", xml);
         if (r === "ext") await zipAndSave(name + "-musicxml.zip", { [name + ".musicxml"]: xml });
+      } else if (kind === "txt") {
+        await saveFile(name + ".txt", src.value);
       } else if (kind === "midi") {
         const r = await saveFile(name + ".mid", new Blob([midiBytes()]));
         if (r === "ext") await zipAndSave(name + "-midi.zip", { [name + ".mid"]: midiBytes() });
@@ -503,6 +804,7 @@ Time=6/8
     tk = new window.verovio.toolkit();
     if (NL) {
       try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); syncLabels(); } catch (e) {}
+      try { const l = JSON.parse(await Neutralino.storage.getData("lib")); if (Array.isArray(l) && l.length >= lib.length) { lib = l; libRender(); } } catch (e) {}
     }
     render();
   }

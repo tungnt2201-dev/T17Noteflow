@@ -2,6 +2,17 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 1.5.0 (2026-12-20)
+- Library "Thư viện của tôi": save the song you are writing (Ctrl+S), reopen, rename, delete. Kept after closing the app. Source can still be exported as .txt from the export menu.
+- Colours and icon follow the T17 app family (navy to blue, new T17NOTE icon).
+- Line spacing option (Rộng / Vừa / Sát, default Vừa).
+- Staff size modes: fixed, fit one page, fit width, with a min and max percentage.
+- Playback: start and end bar (inputs or right-click a bar), repeat off / forever / N times, speed 50-125%, optional progress fill per note (bar under the note or tinted background).
+- Sounds: Sax alto C (default), Sax alto B, Piano.
+- Alto sax: `Instrument=alto sax` (written pitch, sounding a major sixth lower, range warnings), `Pitch=concert`.
+- Repeats and jumps: `|: :|`, `:|x3`, `[1 [2` endings, `@segno @coda @fine @tocoda @dc @ds` (with -fine / -coda), `R*4`, `%`; playback follows them.
+- Articulations and ornaments after a note: `. > ^ = fer tr gl / \ ^/`, grace notes `{A4}B4`, breath mark `'`; dynamics `@mf`, hairpins `@cresc( @)`, `@text "..."`, `@rit`, `@atempo`.
+
 ## 1.4.0 (2026-12-20)
 - Version and build date shown at the bottom left. If the page, the parser and the app script come from different versions (stale browser cache), the label turns red and says so.
 - Scripts are loaded with a `?v=` suffix so a new version is never served from an old cache.

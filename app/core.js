@@ -58,7 +58,7 @@
   }
 
   // ---------- tokenizer ----------
-  const HEADER_RE = /^\s*(key|time|title|composer|tempo|clef|subtitle|lyricist|arranger)\s*=\s*(.*)$/i;
+  const HEADER_RE = /^\s*(key|time|title|composer|tempo|clef|subtitle|lyricist|arranger|instrument|pitch)\s*=\s*(.*)$/i;
 
   function tokenize(text) {
     const meta = {}, tokens = [];
@@ -66,8 +66,8 @@
     for (const line of String(text).split("\n")) {
       const h = line.match(HEADER_RE);
       if (h) meta[h[1].toLowerCase()] = h[2].trim();
-      else if (!/^\s*(#|%)/.test(line)) {
-        const re = /\/\/|\|\||\||[^\s|]+/g; let m;
+      else if (!(/^\s*#/.test(line) || (/^\s*%/.test(line) && !/^[\s%|:x\d]*$/.test(line)))) {
+        const re = /\/\/|\|\||\|:|:\|(?:x\d+)?|\||"[^"]*"|(?:(?!:\|)[^\s|])+/g; let m;
         while ((m = re.exec(line))) tokens.push({ t: m[0], start: pos + m.index, end: pos + m.index + m[0].length });
       }
       pos += line.length + 1;
@@ -79,17 +79,28 @@
   const REST_CODES = { r: 1, rest: 1, rw: 4, rh: 2, rq: 1, re: 0.5, rs: 0.25 };
   const num = s => parseFloat(String(s).replace(",", "."));
 
+  const ART_KEYS = { ".": "stac", ">": "accent", "^": "marcato", "=": "tenuto", "^/": "doit", fer: "fer", tr: "trill", gl: "gliss", "/": "scoop", "\\": "fall" };
   function parseEvent(raw) {
     let s = raw, tie = false;
     if (s.endsWith("~")) { tie = true; s = s.slice(0, -1); }
+    // articulation / ornament suffixes: B4. B4> B4^ B4= B4fer B4tr B4gl B4/ B4\ B4^/
+    let art = null;
+    const sm = s.match(/(?<=[\dA-Za-z])((?:\^\/|\.|>|\^|=|fer|tr|gl|\/|\\)+)$/);
+    if (sm && sm.index > 0 && !/^\d+(?:[.,]\d+)?$/.test(s.slice(0, sm.index)) || (sm && /[A-Ga-g](?:##|bb|#|b|x|n)?\d$/.test(s.slice(0, sm.index)))) {
+      art = {};
+      for (const k of sm[1].match(/\^\/|\.|>|\^|=|fer|tr|gl|\/|\\/g)) art[ART_KEYS[k]] = true;
+      s = s.slice(0, sm.index);
+    }
     let m = s.match(/^(\d+(?:[.,]\d+)?)?(rest|rw|rh|rq|re|rs|r)$/i);
-    if (m) return { kind: "rest", dur: m[1] ? num(m[1]) : REST_CODES[m[2].toLowerCase()] };
-    if (/^\d+(?:[.,]\d+)?$/.test(s)) return { kind: "rest", dur: num(s) };
+    if (m) return { kind: "rest", dur: m[1] ? num(m[1]) : REST_CODES[m[2].toLowerCase()], ...(art && art.fer ? { art: { fer: true } } : {}) };
+    if (/^\d+(?:[.,]\d+)?$/.test(s) && !art) return { kind: "rest", dur: num(s) };
     m = s.match(/^(\d+(?:[.,]\d+)?)?([A-Ga-g])(##|bb|#|b|x|n|N|B)?(\d)$/);
     if (!m) throw new Error(`Ký hiệu không hợp lệ: "${raw}"`);
     let acc = m[3] || null;
     if (acc === "N") acc = "n"; if (acc === "B") acc = "b";
-    return { kind: "note", dur: m[1] ? num(m[1]) : 1, step: m[2].toUpperCase(), acc, octave: +m[4], tie };
+    const ev = { kind: "note", dur: m[1] ? num(m[1]) : 1, step: m[2].toUpperCase(), acc, octave: +m[4], tie };
+    if (art) ev.art = art;
+    return ev;
   }
 
   // ---------- parse to score model ----------
@@ -101,13 +112,20 @@
     const cap = time.beats * 4 / time.unit;
     const tempo = meta.tempo ? parseInt(meta.tempo, 10) : null;
     const clef = /^(bass|f|khóa fa)$/i.test(meta.clef || "") ? "bass" : "treble";
+    const instr = parseInstrument(meta.instrument, meta.pitch);
+    let keyW = key;
+    if (instr && instr.concert) { keyW = transposeKey(key, warnings); }
 
     // 1) source bars
-    const bars = []; let cur = { events: [], end: null, style: null, breakAfter: false };
-    let groupId = 0;
+    const newBar = () => ({ events: [], end: null, style: null, breakAfter: false, marks: [], endMarks: [], repeatStart: false, repeatEnd: 0, volta: null });
+    const bars = []; let cur = newBar();
+    let groupId = 0, voltaNow = null, pendingDirs = [], lastEv = null;
     const closeBar = (tok, style) => {
-      if (cur.events.length) { cur.end = tok ? tok.end : null; cur.style = style; bars.push(cur); }
-      cur = { events: [], end: null, style: null, breakAfter: false };
+      if (cur.events.length) {
+        cur.end = tok ? tok.end : null; cur.style = style; cur.volta = voltaNow; bars.push(cur);
+        if (cur.repeatEnd || style === "light-light") voltaNow = null;
+      }
+      cur = newBar();
     };
     const slurStack = []; let pendingSlur = 0, lastNote = null;
     const closeSlurs = n => {
@@ -117,9 +135,58 @@
         if (lastNote) (lastNote.slurStop ||= []).push(num);
       }
     };
-    for (let tok of tokens) {
+    const DYN = /^(ppp|pp|p|mp|mf|f|ff|fff|sfz|fp)$/i;
+    for (let ti = 0; ti < tokens.length; ti++) {
+      let tok = tokens[ti];
       if (tok.t === "|") { closeBar(tok, null); continue; }
       if (tok.t === "||") { closeBar(tok, "light-light"); continue; }
+      if (tok.t === "|:") { const keep = cur.events.length ? null : cur; closeBar(tok, null); voltaNow = null; if (keep) { cur.marks = keep.marks; cur.endMarks = keep.endMarks; } cur.repeatStart = true; continue; }
+      let rm = tok.t.match(/^:\|(?:x(\d+))?$/);
+      if (rm) {
+        const n = rm[1] ? +rm[1] : 2, tgt = cur.events.length ? cur : bars[bars.length - 1];
+        if (!tgt) { warnings.push('Dấu ":|" đứng trước mọi ô nhịp nên bị bỏ qua'); continue; }
+        if (n < 2) warnings.push(`":|x${n}" không có nghĩa (cần từ 2 lần trở lên)`);
+        tgt.repeatEnd = Math.max(2, n); closeBar(tok, null); voltaNow = null; continue;
+      }
+      if ((rm = tok.t.match(/^\[(\d+(?:,\d+)*)$/))) { voltaNow = rm[1].split(",").map(Number); continue; }
+      if (/^r(?:w)?\*\d+$/i.test(tok.t)) {
+        const n = +tok.t.split("*")[1];
+        if (cur.events.length) closeBar(tok, null);
+        for (let k = 0; k < n; k++) {
+          cur.events.push({ kind: "rest", dur: cap, group: null, src: [tok.start, tok.end], raw: tok.t });
+          closeBar(tok, null);
+        }
+        continue;
+      }
+      if (tok.t === "%") {
+        const prev = cur.events.length ? null : bars[bars.length - 1];
+        if (!prev) { warnings.push('Dấu "%" chép lại ô nhịp trước, nhưng chưa có ô nhịp nào trước đó'); continue; }
+        cur.events = prev.events.filter(e => !e.grace).map(e => { const c = { ...e, tie: false, src: [tok.start, tok.end] }; delete c.tieIn; delete c.slurStart; delete c.slurStop; delete c.dirsBefore; delete c.dirsAfter; return c; });
+        continue;
+      }
+      if (tok.t === "'" || tok.t === "’") { if (lastNote) lastNote.breath = true; else warnings.push("Dấu lấy hơi ' không đứng sau nốt nào"); continue; }
+      if (tok.t[0] === "@") {
+        const name = tok.t.slice(1).toLowerCase();
+        const endMark = o => { const t = cur.events.length ? cur : bars[bars.length - 1] || cur; t.endMarks.push(o); };
+        let dm;
+        if (DYN.test(name)) pendingDirs.push({ k: "dyn", v: name });
+        else if (name === "cresc(" || name === "dim(") pendingDirs.push({ k: "wedge", v: name === "cresc(" ? "crescendo" : "diminuendo" });
+        else if (name === ")") { if (lastEv) (lastEv.dirsAfter ||= []).push({ k: "wedge", v: "stop" }); else warnings.push('"@)" không đứng sau nốt nào'); }
+        else if (name === "text") {
+          const nx = tokens[ti + 1];
+          if (nx && nx.t[0] === '"') { pendingDirs.push({ k: "words", v: nx.t.replace(/^"|"$/g, "") }); ti++; }
+          else warnings.push('@text cần chữ đặt trong dấu nháy kép, ví dụ @text "growl"');
+        }
+        else if (name === "rit") pendingDirs.push({ k: "words", v: "rit.", italic: true });
+        else if (name === "atempo") pendingDirs.push({ k: "words", v: "a tempo", italic: true });
+        else if (name === "segno") cur.marks.push({ k: "segno" });
+        else if (name === "coda") cur.marks.push({ k: "coda" });
+        else if (name === "fine") endMark({ k: "fine" });
+        else if (name === "tocoda") endMark({ k: "tocoda" });
+        else if ((dm = name.match(/^(dc|ds)(?:-(fine|coda))?$/))) endMark({ k: dm[1], to: dm[2] || null });
+        else warnings.push(`Lệnh "${tok.t}" chưa được hỗ trợ (xem tab Cú pháp)`);
+        continue;
+      }
       if (tok.t === "//") {
         if (cur.events.length) cur.breakAfter = true; else if (bars.length) bars[bars.length - 1].breakAfter = true;
         continue;
@@ -129,6 +196,17 @@
       const slurOpen = pm[1].length, slurClose = pm[3].length;
       tok = { ...tok, t: pm[2] };
       pendingSlur += slurOpen;
+      // {A4}B4 : grace note(s) before the next note
+      const gm = tok.t.match(/^\{([^}]*)\}(.*)$/);
+      if (gm) {
+        gm[1].split("-").filter(Boolean).forEach(gp => {
+          const g = parseEvent(gp);
+          if (g.kind !== "note") throw new Error(`Nốt hoa mỹ "${gp}" phải là nốt, không phải dấu lặng`);
+          g.grace = true; g.gdur = g.dur; g.dur = 0; g.src = [tok.start, tok.end]; g.raw = gp; g.group = null;
+          cur.events.push(g);
+        });
+        tok = { ...tok, t: gm[2] };
+      }
       if (!tok.t) { closeSlurs(slurClose); continue; }
       // `_` joins notes into a tuplet (bracket + number); `-` joins them under one beam
       const isTuplet = /_(?=\d|[A-Ga-gRr])/.test(tok.t);
@@ -152,6 +230,8 @@
           }
           lastNote = ev;
         }
+        if (pendingDirs.length) { ev.dirsBefore = pendingDirs; pendingDirs = []; }
+        lastEv = ev;
         cur.events.push(ev);
       });
       closeSlurs(slurClose);
@@ -159,7 +239,7 @@
     closeBar(null, null);
     if (slurStack.length) warnings.push('Có dấu "(" mở dấu luyến nhưng chưa được đóng bằng ")"');
     if (pendingSlur > 0) warnings.push('Dấu "(" ở cuối bài không có nốt phía sau');
-    if (!bars.length) return { meta, key, time, tempo, clef, measures: [], warnings, cap };
+    if (!bars.length) return { meta, key, time, tempo, clef, measures: [], warnings, cap, instr };
 
     // 2) fit bars to the time signature (pickup, overflow split with ties)
     const measures = [];
@@ -170,12 +250,15 @@
           if (bi === 0) bar.pickup = true;
           else if (bi < bars.length - 1) warnings.push(`Ô nhịp ${bi + 1} thiếu ${+(cap - total).toFixed(3)} phách`);
         }
-        measures.push({ events: bar.events.map(e => ({ ...e })), srcEnd: bar.end, style: bar.style, breakAfter: bar.breakAfter, pickup: !!bar.pickup });
+        measures.push({ events: bar.events.map(e => ({ ...e })), srcEnd: bar.end, style: bar.style, breakAfter: bar.breakAfter, pickup: !!bar.pickup,
+          repeatStart: bar.repeatStart, repeatEnd: bar.repeatEnd, marks: bar.marks, endMarks: bar.endMarks, volta: bar.volta });
         return;
       }
       warnings.push(`Ô nhịp ${bi + 1} có ${+total.toFixed(3)} phách (nhịp ${time.beats}/${time.unit} cần ${cap}) → đã tự chia ô nhịp và nối bằng dấu nối`);
+      const firstIdx = measures.length;
       let m = { events: [], srcEnd: null, style: null, breakAfter: false }, fill = 0;
       for (const e of bar.events) {
+        if (e.grace) { m.events.push({ ...e }); continue; }
         if (e.tup) { // tuplets are never cut at a barline
           m.events.push({ ...e }); fill += e.dur;
           if (e.tup.last && fill >= cap - 1e-6) { measures.push(m); m = { events: [], srcEnd: null, style: null, breakAfter: false }; fill = 0; }
@@ -186,8 +269,8 @@
           const room = cap - fill, take = Math.min(room, rem);
           const piece = { ...e, dur: take };
           if (e.kind === "note") { piece.tieIn = !first || e.tieIn; piece.tie = rem - take > 1e-6 ? true : e.tie; }
-          if (!first) delete piece.slurStart;
-          if (rem - take > 1e-6) delete piece.slurStop;
+          if (!first) { delete piece.slurStart; delete piece.dirsBefore; delete piece.art; }
+          if (rem - take > 1e-6) { delete piece.slurStop; delete piece.dirsAfter; delete piece.breath; }
           m.events.push(piece); fill += take; rem -= take; first = false;
           if (eq(fill, cap)) { measures.push(m); m = { events: [], srcEnd: null, style: null, breakAfter: false }; fill = 0; }
         }
@@ -195,13 +278,16 @@
       if (m.events.length) measures.push(m);
       const last = measures[measures.length - 1];
       last.srcEnd = bar.end; last.style = bar.style; last.breakAfter = bar.breakAfter;
+      for (let k = firstIdx; k < measures.length; k++) measures[k].volta = bar.volta;
+      measures[firstIdx].repeatStart = bar.repeatStart; measures[firstIdx].marks = bar.marks;
+      last.repeatEnd = bar.repeatEnd; last.endMarks = bar.endMarks;
     });
 
     // 3) ties between consecutive notes (tie flag -> tieIn on next note of same pitch)
     const flat = measures.flatMap(m => m.events);
     flat.forEach((e, i) => {
       if (e.kind === "note" && e.tie) {
-        const n = flat[i + 1];
+        const n = flat.slice(i + 1).find(q => !q.grace);
         if (n && n.kind === "note" && n.step === e.step && n.octave === e.octave) n.tieIn = true;
         else { e.tie = false; warnings.push(`Dấu nối "~" sau ${e.step}${e.octave} không có nốt cùng cao độ phía sau`); }
       }
@@ -216,6 +302,15 @@
       let off = 0;
       for (const e of m.events) {
         let alter = null, showAcc = null;
+        if (e.grace) {
+          const k = e.step + e.octave, inForce = k in state ? state[k] : kAlt(e.step);
+          alter = e.acc != null ? ACC[e.acc] : inForce;
+          if (alter !== inForce) showAcc = alter;
+          state[k] = alter;
+          const gt = typeOf(e.gdur) || { type: "eighth", dots: 0 };
+          pieces.push({ ...e, off, alter, showAcc, type: gt.type, dots: 0 });
+          continue;
+        }
         if (e.kind === "note") {
           const k = e.step + e.octave;
           const inForce = k in state ? state[k] : kAlt(e.step);
@@ -228,8 +323,8 @@
         const ds = e.tup || typeOf(e.dur) ? [e.dur] : decompose(e.dur);
         ds.forEach((d, j) => {
           const p = { ...e, dur: d, off, alter, showAcc: j === 0 ? showAcc : null };
-          if (j > 0) delete p.slurStart;
-          if (j < ds.length - 1) delete p.slurStop;
+          if (j > 0) { delete p.slurStart; delete p.dirsBefore; delete p.art; }
+          if (j < ds.length - 1) { delete p.slurStop; delete p.dirsAfter; delete p.breath; }
           if (e.kind === "note") {
             p.tieIn = j > 0 || e.tieIn;
             p.tieOut = j < ds.length - 1 || e.tie;
@@ -243,7 +338,85 @@
       assignBeams(pieces, time, cap, opts.autoBeam !== false);
       m.pieces = pieces;
     });
-    return { meta, key, time, tempo, clef, measures, warnings, cap };
+    // 5) instrument: concert pitch -> written pitch (alto sax = major 6th up), range check, glissando links
+    let keyOut = key;
+    if (instr) {
+      if (instr.concert) { keyOut = keyW; applyTranspose(measures, keyW); }
+      const bad = new Set();
+      for (const m of measures) for (const p of m.pieces) if (p.kind === "note" && !p.grace) {
+        const md = midiOf(p.step, p.alter || 0, p.octave);
+        if (md < instr.low || md > instr.high) bad.add(`${p.step}${ACC_TXT[String(p.alter || 0)] || ""}${p.octave}`);
+      }
+      if (bad.size) warnings.push(`Ngoài âm vực ${instr.name} (${instr.rangeText}): ${[...bad].slice(0, 8).join(", ")} (nốt viết trên bản nhạc)`);
+    }
+    const fp = measures.flatMap(m => m.pieces).filter(p => p.kind === "note" && !p.grace);
+    fp.forEach((p, i) => { if (p.art && p.art.gliss) { const n = fp[i + 1]; if (n) n.glissStop = true; else { warnings.push("Dấu gl ở nốt cuối bài không có nốt phía sau"); delete p.art.gliss; } } });
+    return { meta, key: keyOut, time, tempo, clef, measures, warnings, cap, instr };
+  }
+
+  // ---------- instrument / transposition ----------
+  const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, LETTERS = "CDEFGAB";
+  const midiOf = (step, alter, oct) => 12 * (oct + 1) + BASE[step] + alter;
+  function parseInstrument(name, pitch) {
+    if (!name) return null;
+    if (!/^(alto|asax|sax alto|alto sax|alto saxophone|saxophone alto|sax)$/i.test(name.trim()))
+      throw new Error(`Instrument="${name}" chưa hỗ trợ (hiện có: alto sax)`);
+    return { name: "alto sax", semis: -9, dia: -5, low: 58, high: 94, rangeText: "Sib3 đến Fa#6 viết, altissimo tới khoảng La6",
+      concert: /^(concert|c|âm thật|thực)$/i.test((pitch || "").trim()) };
+  }
+  function keyFromFifths(f, mode) {
+    const t = mode === "minor" ? MINOR : MAJOR;
+    const tonic = Object.keys(t).find(k => t[k] === f);
+    return parseKey(`${tonic} ${mode}`);
+  }
+  function transposeKey(key, warnings) {
+    let f = key.fifths + 3;
+    if (f > 7) { f -= 12; warnings.push(`Giọng ${key.label} khi chuyển lên cho alto sax thành giọng có quá nhiều dấu hóa, đã đổi sang tên đồng âm`); }
+    return keyFromFifths(f, key.mode);
+  }
+  function applyTranspose(measures, newKey) {
+    for (const m of measures) {
+      const state = {};
+      for (const p of m.pieces) {
+        if (p.kind !== "note") continue;
+        const idx = LETTERS.indexOf(p.step), ni = (idx + 5) % 7, no = p.octave + Math.floor((idx + 5) / 7);
+        const target = midiOf(p.step, p.alter || 0, p.octave) + 9;
+        const na = target - midiOf(LETTERS[ni], 0, no);
+        p.step = LETTERS[ni]; p.octave = no; p.alter = na; delete p.acc;
+        const k = p.step + p.octave, inForce = k in state ? state[k] : newKey.alters[p.step];
+        p.showAcc = !p.tieIn && na !== inForce ? na : null;
+        if (!p.tieIn || !(k in state)) state[k] = na;
+      }
+    }
+  }
+
+  // ---------- playback order: repeats, voltas, D.C./D.S., coda ----------
+  function playOrder(ms, from, to) {
+    from = Math.max(0, from | 0); to = to == null ? ms.length - 1 : Math.min(ms.length - 1, to);
+    const hasMark = (m, k) => [...(m.marks || []), ...(m.endMarks || [])].some(x => x.k === k);
+    const out = []; const done = {}; let i = from, pass = 1, jumped = false, inVolta = false, vmax = -1, lastPass = 0, guard = 0;
+    const secStart = j0 => { for (let j = j0; j >= from; j--) if (ms[j].repeatStart) return j; return from; };
+    while (i >= 0 && i <= to && guard++ < 20000) {
+      const m = ms[i];
+      if (m.volta) { vmax = Math.max(vmax, i); if (!m.volta.includes(pass)) { i++; continue; } inVolta = true; }
+      else if (inVolta && i > vmax) { inVolta = false; lastPass = pass; pass = 1; }
+      out.push(i);
+      const ends = m.endMarks || [];
+      if (jumped) {
+        if (ends.some(x => x.k === "fine")) break;
+        if (ends.some(x => x.k === "tocoda")) { const c = ms.findIndex((q, j) => j > i && (q.marks || []).some(x => x.k === "coda")); if (c >= 0) { i = c; continue; } }
+      } else {
+        if (m.repeatEnd) {
+          const c = (done[i] || 0) + 1;
+          if (c < m.repeatEnd) { done[i] = c; pass = c + 1; i = secStart(i); continue; }
+          done[i] = 0; pass = 1;
+        }
+        const j = ends.find(x => x.k === "dc" || x.k === "ds");
+        if (j) { const t = j.k === "dc" ? from : ms.findIndex(q => hasMark(q, "segno")); if (t >= 0) { jumped = true; if (lastPass) pass = lastPass; i = t; continue; } }
+      }
+      i++;
+    }
+    return out;
   }
 
   function beamUnit(time) {
@@ -254,12 +427,13 @@
   }
 
   function assignBeams(pieces, time, cap, auto) {
-    const beamable = p => p.kind === "note" && BEAMS[p.type];
+    const beamable = p => p.kind === "note" && !p.grace && BEAMS[p.type];
     const runs = []; let run = [];
     const flush = () => { if (run.length > 1) runs.push(run); run = []; };
     const unit = beamUnit(time);
     let lastKey = null;
     for (const p of pieces) {
+      if (p.grace) continue;
       if (!beamable(p)) { flush(); lastKey = null; continue; }
       let k;
       if (p.group != null) k = "g" + p.group;
@@ -334,6 +508,33 @@
   const tupMod = p => p.tup ? `<time-modification><actual-notes>${p.tup.actual}</actual-notes><normal-notes>${p.tup.normal}</normal-notes></time-modification>` : "";
   const tupBrackets = p => !p.tup ? "" : (p.tup.first ? '<tuplet type="start" bracket="yes" show-number="actual"/>' : "") + (p.tup.last ? '<tuplet type="stop"/>' : "");
   const tupNote = p => p.tup ? `<notations>${tupBrackets(p)}</notations>` : "";
+  // articulations, ornaments, fermata, breath, glissando (shared by notes and rests)
+  function artXML(p) {
+    const a = p.art || {}, out = [];
+    const ar = [];
+    if (a.stac) ar.push("<staccato/>"); if (a.accent) ar.push("<accent/>"); if (a.marcato) ar.push("<strong-accent/>"); if (a.tenuto) ar.push("<tenuto/>");
+    if (a.scoop) ar.push("<scoop/>"); if (a.doit) ar.push("<doit/>"); if (a.fall) ar.push("<falloff/>"); if (p.breath) ar.push("<breath-mark/>");
+    if (ar.length) out.push(`<articulations>${ar.join("")}</articulations>`);
+    if (a.trill) out.push("<ornaments><trill-mark/></ornaments>");
+    if (a.fer) out.push('<fermata type="upright"/>');
+    if (a.gliss) out.push('<glissando type="start" number="1" line-type="solid"/>');
+    if (p.glissStop) out.push('<glissando type="stop" number="1"/>');
+    return out.join("");
+  }
+  const dirXML = d => {
+    const wrap = (pl, inner) => `<direction placement="${pl}"><direction-type>${inner}</direction-type></direction>`;
+    if (d.k === "dyn") return wrap("below", `<dynamics><${d.v.toLowerCase()}/></dynamics>`);
+    if (d.k === "wedge") return wrap("below", d.v === "stop" ? '<wedge type="stop" number="1"/>' : `<wedge type="${d.v}" number="1"/>`);
+    if (d.k === "words") return wrap("above", `<words${d.italic ? ' font-style="italic"' : ""}>${esc(d.v)}</words>`);
+    return "";
+  };
+  const MARK_TXT = { fine: "Fine", tocoda: "To Coda", dc: "D.C.", ds: "D.S." };
+  const markXML = (k, o) => {
+    if (k === "segno") return '<direction placement="above"><direction-type><segno/></direction-type><sound segno="s1"/></direction>';
+    if (k === "coda") return '<direction placement="above"><direction-type><coda/></direction-type><sound coda="c1"/></direction>';
+    let t = MARK_TXT[k] + (o && o.to ? ` al ${o.to === "fine" ? "Fine" : "Coda"}` : "");
+    return `<direction placement="above"><direction-type><words font-weight="bold" justify="right">${t}</words></direction-type></direction>`;
+  };
 
   function toMusicXML(score, opts = {}) {
     const { key, time, tempo, clef, meta } = score;
@@ -361,18 +562,32 @@
       x.push(`<measure number="${number}"${m.pickup ? ' implicit="yes"' : ""}>`);
       number++;
       if (i > 0 && brk[i - 1]) x.push('<print new-system="yes"/>');
+      const vk = m.volta ? m.volta.join(",") : null, pk = i > 0 && score.measures[i - 1].volta ? score.measures[i - 1].volta.join(",") : null;
+      const nk = i < score.measures.length - 1 && score.measures[i + 1].volta ? score.measures[i + 1].volta.join(",") : null;
+      if (m.repeatStart || (vk && vk !== pk)) {
+        x.push(`<barline location="left">${m.repeatStart ? "<bar-style>heavy-light</bar-style>" : ""}${vk && vk !== pk ? `<ending number="${vk}" type="start"/>` : ""}${m.repeatStart ? '<repeat direction="forward"/>' : ""}</barline>`);
+      }
       if (i === 0) {
         x.push(`<attributes><divisions>${DIV}</divisions><key><fifths>${key.fifths}</fifths><mode>${key.mode}</mode></key>`);
         x.push(`<time${time.symbol ? ` symbol="${time.symbol}"` : ""}><beats>${time.beats}</beats><beat-type>${time.unit}</beat-type></time>`);
         x.push(clef === "bass" ? "<clef><sign>F</sign><line>4</line></clef>" : "<clef><sign>G</sign><line>2</line></clef>");
+        if (score.instr) x.push(`<transpose><diatonic>${score.instr.dia}</diatonic><chromatic>${score.instr.semis}</chromatic></transpose>`);
         x.push("</attributes>");
         if (tempo) x.push(`<direction placement="above"><direction-type><metronome parentheses="no"><beat-unit>quarter</beat-unit><per-minute>${tempo}</per-minute></metronome></direction-type><sound tempo="${tempo}"/></direction>`);
       }
+      (m.marks || []).forEach(mk => x.push(markXML(mk.k, mk)));
       for (const p of m.pieces) {
         const d = Math.round(p.dur * DIV);
+        (p.dirsBefore || []).forEach(dr => x.push(dirXML(dr)));
         if (p.kind === "rest") {
-          if (p.measureRest) { x.push(`<note><rest measure="yes"/><duration>${d}</duration><voice>1</voice></note>`); continue; }
-          x.push(`<note><rest/><duration>${d}</duration><voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}${tupMod(p)}${tupNote(p)}</note>`);
+          const rn = artXML(p);
+          if (p.measureRest) { x.push(`<note><rest measure="yes"/><duration>${d}</duration><voice>1</voice>${rn ? `<notations>${rn}</notations>` : ""}</note>`); (p.dirsAfter || []).forEach(dr => x.push(dirXML(dr))); continue; }
+          x.push(`<note><rest/><duration>${d}</duration><voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}${tupMod(p)}${p.tup || rn ? `<notations>${p.tup ? tupBrackets(p) : ""}${rn}</notations>` : ""}</note>`);
+          (p.dirsAfter || []).forEach(dr => x.push(dirXML(dr)));
+          continue;
+        }
+        if (p.grace) {
+          x.push(`<note><grace slash="yes"/><pitch><step>${p.step}</step>${p.alter ? `<alter>${p.alter}</alter>` : ""}<octave>${p.octave}</octave></pitch><voice>1</voice><type>${p.type}</type>${p.showAcc != null ? `<accidental>${ACC_NAME[String(p.showAcc)]}</accidental>` : ""}</note>`);
           continue;
         }
         let s = `<note><pitch><step>${p.step}</step>${p.alter ? `<alter>${p.alter}</alter>` : ""}<octave>${p.octave}</octave></pitch><duration>${d}</duration>`;
@@ -383,25 +598,31 @@
         s += tupMod(p);
         if (p.beams) for (const [l, v] of p.beams) s += `<beam number="${l}">${v}</beam>`;
         const slurs = (p.slurStop || []).map(n => `<slur type="stop" number="${n}"/>`).join("") + (p.slurStart || []).map(n => `<slur type="start" number="${n}" placement="above"/>`).join("");
-        if (p.tieIn || p.tieOut || p.tup || slurs) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}${slurs}${tupBrackets(p)}</notations>`;
+        const an = artXML(p);
+        if (p.tieIn || p.tieOut || p.tup || slurs || an) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}${slurs}${tupBrackets(p)}${an}</notations>`;
         if (labels.length && !p.tieIn) labels.forEach((kind, li) => {
           const t = noteLabel(p, kind);
           if (t) s += `<lyric number="${li + 1}" placement="below"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`;
         });
         s += "</note>";
         x.push(s);
+        (p.dirsAfter || []).forEach(dr => x.push(dirXML(dr)));
       }
+      (m.endMarks || []).forEach(mk => { if (mk.k !== "fine" || true) x.push(markXML(mk.k, mk)); });
       const last = i === score.measures.length - 1;
-      if (last) x.push('<barline location="right"><bar-style>light-heavy</bar-style></barline>');
-      else if (m.style) x.push(`<barline location="right"><bar-style>${m.style}</bar-style></barline>`);
+      const endVolta = vk && vk !== nk;
+      if (last || m.style || m.repeatEnd || endVolta) {
+        const bs = m.repeatEnd || last ? "light-heavy" : m.style;
+        x.push(`<barline location="right">${bs ? `<bar-style>${bs}</bar-style>` : ""}${endVolta ? `<ending number="${vk}" type="${m.repeatEnd ? "stop" : "discontinue"}"/>` : ""}${m.repeatEnd ? '<repeat direction="backward"/>' : ""}</barline>`);
+      }
       x.push("</measure>");
     });
     x.push("</part></score-partwise>");
     return x.join("\n");
   }
 
-  const VERSION = "1.4.0";
-  const api = { version: VERSION, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize };
+  const VERSION = "1.5.0";
+  const api = { version: VERSION, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize, playOrder, midiOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NoteFlowCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

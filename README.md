@@ -33,6 +33,14 @@ Get `NoteFlowStudio.exe` from the [Releases](../../releases) page. Double-click 
 | `F#4`, `Bb4`, `Cn5`, `F##4` | Accidentals; they last to the end of the bar |
 | `2E4~ 2E4` | Tie between two notes of the same pitch |
 | `(b4 c4 d4)` | Slur over several notes: `(` stuck to the first note, `)` to the last. Can cross barlines and nest |
+| `Instrument=alto sax` / `Pitch=concert` | Alto sax mode: typed notes are written pitch, sound is a major sixth lower; `Pitch=concert` converts concert pitch to written |
+| `B4.` `B4>` `B4^` `B4=` `B4fer` `B4tr` `B4/` `B4\` `B4^/` `B4gl C5` | staccato, accent, marcato, tenuto, fermata, trill, scoop, fall, doit, glissando |
+| `{A4}B4` | Grace note(s) before a note |
+| `'` | Breath mark after a note |
+| `@pp @p @mp @mf @f @ff` `@cresc( @)` `@dim( @)` `@text "growl"` `@rit` `@atempo` | Dynamics, hairpins, text |
+| `\|: ... :\|` `:\|x3` `[1 ... [2` | Repeats and first/second endings |
+| `@segno @coda @fine @tocoda @dc @ds` (`-fine`, `-coda`) | Jumps; playback follows them |
+| `R*4` `%` | N bars of rest; copy previous bar |
 | `R`, `Rw`, `Rh`, `Rq`, `Re`, `Rs`, `2R` | Rests (a number in front is the length in beats) |
 | `\|`, `\|\|` | Barline, double barline |
 | `0.5E4-0.5F4` | Beam these notes together (otherwise eighths are beamed by beat) |
