@@ -35,6 +35,7 @@ Get `NoteFlowStudio.exe` from the [Releases](../../releases) page. Double-click 
 | `R`, `Rw`, `Rh`, `Rq`, `Re`, `Rs`, `2R` | Rests (a number in front is the length in beats) |
 | `\|`, `\|\|` | Barline, double barline |
 | `0.5E4-0.5F4` | Beam these notes together (otherwise eighths are beamed by beat) |
+| `b4_c4_d4`, `0.5G4_0.5A4_0.5B4` | Tuplet: notes joined by `_` get a bracket and a number (3 notes in the time of 2). Groups of 2 to 9 notes, rests allowed |
 | `//` | Start a new line after this bar |
 | `# …` | Comment line |
 

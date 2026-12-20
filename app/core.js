@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
 
-  const DIV = 48; // divisions per quarter note
+  const DIV = 1680; // divisions per quarter note (divisible by 16, 3, 5, 7)
 
   // ---------- keys ----------
   const MAJOR = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7 };
@@ -40,6 +40,7 @@
     [1.75, "quarter", 2], [1.5, "quarter", 1], [1, "quarter", 0], [0.75, "eighth", 1], [0.5, "eighth", 0],
     [0.375, "16th", 1], [0.25, "16th", 0], [0.1875, "32nd", 1], [0.125, "32nd", 0], [0.0625, "64th", 0]
   ];
+  const TUPLET_NORMAL = { 2: 3, 3: 2, 4: 3, 5: 4, 6: 4, 7: 4, 8: 6, 9: 8 };
   const BEAMS = { eighth: 1, "16th": 2, "32nd": 3, "64th": 4 };
   const eq = (a, b) => Math.abs(a - b) < 1e-6;
 
@@ -115,14 +116,23 @@
         if (cur.events.length) cur.breakAfter = true; else if (bars.length) bars[bars.length - 1].breakAfter = true;
         continue;
       }
-      const parts = tok.t.split(/-(?=\d|[A-Ga-gRr])/).filter(Boolean);
+      // `_` joins notes into a tuplet (bracket + number); `-` joins them under one beam
+      const isTuplet = /_(?=\d|[A-Ga-gRr])/.test(tok.t);
+      const parts = tok.t.split(isTuplet ? /[-_](?=\d|[A-Ga-gRr])/ : /-(?=\d|[A-Ga-gRr])/).filter(Boolean);
       const gid = parts.length > 1 ? ++groupId : null;
-      for (const p of parts) {
+      const n = parts.length, normal = TUPLET_NORMAL[n];
+      if (isTuplet && !normal) throw new Error(`Nhóm "${tok.t}" có ${n} nốt, chỉ hỗ trợ nhóm 2 đến 9 nốt nối bằng _`);
+      parts.forEach((p, pi) => {
         const ev = parseEvent(p);
         if (!(ev.dur > 0)) throw new Error(`Trường độ không hợp lệ: "${p}"`);
         ev.group = gid; ev.src = [tok.start, tok.end]; ev.raw = p;
+        if (isTuplet) {
+          if (!typeOf(ev.dur)) throw new Error(`Trường độ "${p}" trong nhóm _ phải là nốt chuẩn (4, 2, 1, 0.5, 0.25, có thể chấm dôi)`);
+          ev.tup = { actual: n, normal, first: pi === 0, last: pi === n - 1, id: gid };
+          ev.nom = ev.dur; ev.dur = ev.dur * normal / n;
+        }
         cur.events.push(ev);
-      }
+      });
     }
     closeBar(null, null);
     if (!bars.length) return { meta, key, time, tempo, clef, measures: [], warnings, cap };
@@ -142,6 +152,11 @@
       warnings.push(`Ô nhịp ${bi + 1} có ${+total.toFixed(3)} phách (nhịp ${time.beats}/${time.unit} cần ${cap}) → đã tự chia ô nhịp và nối dấu luyến`);
       let m = { events: [], srcEnd: null, style: null, breakAfter: false }, fill = 0;
       for (const e of bar.events) {
+        if (e.tup) { // tuplets are never cut at a barline
+          m.events.push({ ...e }); fill += e.dur;
+          if (e.tup.last && fill >= cap - 1e-6) { measures.push(m); m = { events: [], srcEnd: null, style: null, breakAfter: false }; fill = 0; }
+          continue;
+        }
         let rem = e.dur, first = true;
         while (rem > 1e-6) {
           const room = cap - fill, take = Math.min(room, rem);
@@ -184,14 +199,14 @@
           if (!e.tieIn) { if (alter !== inForce) showAcc = alter; state[k] = alter; }
           carryAlter = alter;
         }
-        const ds = typeOf(e.dur) ? [e.dur] : decompose(e.dur);
+        const ds = e.tup || typeOf(e.dur) ? [e.dur] : decompose(e.dur);
         ds.forEach((d, j) => {
           const p = { ...e, dur: d, off, alter, showAcc: j === 0 ? showAcc : null };
           if (e.kind === "note") {
             p.tieIn = j > 0 || e.tieIn;
             p.tieOut = j < ds.length - 1 || e.tie;
           }
-          const t = typeOf(d); p.type = t.type; p.dots = t.dots;
+          const t = typeOf(e.tup ? e.nom : d); p.type = t.type; p.dots = t.dots;
           pieces.push(p); off += d;
         });
       }
@@ -288,6 +303,10 @@
     return "";
   }
 
+  const tupMod = p => p.tup ? `<time-modification><actual-notes>${p.tup.actual}</actual-notes><normal-notes>${p.tup.normal}</normal-notes></time-modification>` : "";
+  const tupBrackets = p => !p.tup ? "" : (p.tup.first ? '<tuplet type="start" bracket="yes" show-number="actual"/>' : "") + (p.tup.last ? '<tuplet type="stop"/>' : "");
+  const tupNote = p => p.tup ? `<notations>${tupBrackets(p)}</notations>` : "";
+
   function toMusicXML(score, opts = {}) {
     const { key, time, tempo, clef, meta } = score;
     const labels = opts.labels || [];
@@ -325,7 +344,7 @@
         const d = Math.round(p.dur * DIV);
         if (p.kind === "rest") {
           if (p.measureRest) { x.push(`<note><rest measure="yes"/><duration>${d}</duration><voice>1</voice></note>`); continue; }
-          x.push(`<note><rest/><duration>${d}</duration><voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}</note>`);
+          x.push(`<note><rest/><duration>${d}</duration><voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}${tupMod(p)}${tupNote(p)}</note>`);
           continue;
         }
         let s = `<note><pitch><step>${p.step}</step>${p.alter ? `<alter>${p.alter}</alter>` : ""}<octave>${p.octave}</octave></pitch><duration>${d}</duration>`;
@@ -333,8 +352,9 @@
         if (p.tieOut) s += '<tie type="start"/>';
         s += `<voice>1</voice><type>${p.type}</type>${"<dot/>".repeat(p.dots)}`;
         if (p.showAcc != null) s += `<accidental>${ACC_NAME[String(p.showAcc)]}</accidental>`;
+        s += tupMod(p);
         if (p.beams) for (const [l, v] of p.beams) s += `<beam number="${l}">${v}</beam>`;
-        if (p.tieIn || p.tieOut) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}</notations>`;
+        if (p.tieIn || p.tieOut || p.tup) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}${tupBrackets(p)}</notations>`;
         if (labels.length && !p.tieIn) labels.forEach((kind, li) => {
           const t = noteLabel(p, kind);
           if (t) s += `<lyric number="${li + 1}" placement="below"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`;
