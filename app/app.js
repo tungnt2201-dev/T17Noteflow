@@ -54,7 +54,7 @@ Time=6/8
   // ---------- state ----------
   const S = {
     name: Object.keys(SAMPLES)[0], text: SAMPLES[Object.keys(SAMPLES)[0]],
-    mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0
+    mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0, labels: []
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem("nf-studio") || "{}")); } catch (e) {}
   S.zoom = 0; // always fit the page to the window on open
@@ -90,6 +90,18 @@ Time=6/8
     if (NL) Neutralino.window.setTitle(`${n || "Bài chưa đặt tên"} — T17 NoteFlow Studio`).catch(() => {});
   }
   applyState();
+
+  const LABEL_ORDER = ["raw", "name", "solf", "solf8"];
+  function syncLabels() {
+    if (!Array.isArray(S.labels)) S.labels = [];
+    document.querySelectorAll("#labelSeg button").forEach(b => { const on = S.labels.includes(b.dataset.l); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  }
+  document.querySelectorAll("#labelSeg button").forEach(b => b.onclick = () => {
+    const k = b.dataset.l;
+    S.labels = S.labels.includes(k) ? S.labels.filter(x => x !== k) : LABEL_ORDER.filter(x => x === k || S.labels.includes(x));
+    syncLabels(); schedule(0);
+  });
+  syncLabels();
 
   function syncMode() {
     document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
@@ -139,7 +151,7 @@ Time=6/8
     if (!score.tempo) score.tempo = S.bpm;
     if (!score.measures.length) { $("pages").innerHTML = '<div class="loading">Chưa có nốt nào. Gõ thử: <code>| C4 D4 E4 F4 |</code></div>'; setStatus("", "Trống"); return; }
     breaks = Core.computeBreaks(score, S.mode, S.n);
-    xml = Core.toMusicXML(score, { breaks });
+    xml = Core.toMusicXML(score, { breaks, labels: S.labels || [] });
     const [pw, ph] = PAPER[S.paper];
     tk.setOptions({
       pageWidth: pw, pageHeight: ph, scale: 100, unit: UNIT[S.staff] || 9,
@@ -147,7 +159,7 @@ Time=6/8
       breaks: S.mode === "auto" ? "auto" : "smart", breaksSmartSb: 0, adjustPageHeight: false, svgViewBox: true,
       footer: "none", header: "auto", font: S.font, fontTextLiberation: true,
       spacingSystem: 14, spacingLinear: 0.25, spacingNonLinear: 0.6, minLastJustification: 0.6,
-      justifyVertically: false, mnumInterval: 0, svgHtml5: true
+      justifyVertically: false, mnumInterval: 0, svgHtml5: true, lyricSize: 3.4, lyricTopMinMargin: 3
     });
     const ok = tk.loadData(xml);
     if (!ok) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return; }
@@ -482,7 +494,7 @@ Time=6/8
     });
     tk = new window.verovio.toolkit();
     if (NL) {
-      try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); } catch (e) {}
+      try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); syncLabels(); } catch (e) {}
     }
     render();
   }

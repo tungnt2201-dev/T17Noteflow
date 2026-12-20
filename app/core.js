@@ -120,7 +120,7 @@
       for (const p of parts) {
         const ev = parseEvent(p);
         if (!(ev.dur > 0)) throw new Error(`Trường độ không hợp lệ: "${p}"`);
-        ev.group = gid; ev.src = [tok.start, tok.end];
+        ev.group = gid; ev.src = [tok.start, tok.end]; ev.raw = p;
         cur.events.push(ev);
       }
     }
@@ -276,8 +276,21 @@
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const ACC_NAME = { "1": "sharp", "-1": "flat", "0": "natural", "2": "double-sharp", "-2": "flat-flat" };
 
+  const SOLF = { C: "Đô", D: "Rê", E: "Mi", F: "Fa", G: "Son", A: "La", B: "Si" };
+  const ACC_TXT = { "1": "#", "-1": "b", "2": "##", "-2": "bb", "0": "" };
+  // text printed under a note: letter name, Vietnamese solfège, or the typed token
+  function noteLabel(p, kind) {
+    const acc = ACC_TXT[String(p.alter || 0)] || "";
+    if (kind === "name") return p.step + acc + p.octave;
+    if (kind === "solf") return SOLF[p.step] + acc;
+    if (kind === "solf8") return SOLF[p.step] + acc + p.octave;
+    if (kind === "raw") return (p.raw || "").replace(/~$/, "");
+    return "";
+  }
+
   function toMusicXML(score, opts = {}) {
     const { key, time, tempo, clef, meta } = score;
+    const labels = opts.labels || [];
     const brk = opts.breaks || score.measures.map(() => false);
     const x = [];
     x.push('<?xml version="1.0" encoding="UTF-8"?>');
@@ -322,6 +335,10 @@
         if (p.showAcc != null) s += `<accidental>${ACC_NAME[String(p.showAcc)]}</accidental>`;
         if (p.beams) for (const [l, v] of p.beams) s += `<beam number="${l}">${v}</beam>`;
         if (p.tieIn || p.tieOut) s += `<notations>${p.tieIn ? '<tied type="stop"/>' : ""}${p.tieOut ? '<tied type="start"/>' : ""}</notations>`;
+        if (labels.length && !p.tieIn) labels.forEach((kind, li) => {
+          const t = noteLabel(p, kind);
+          if (t) s += `<lyric number="${li + 1}" placement="below"><syllabic>single</syllabic><text>${esc(t)}</text></lyric>`;
+        });
         s += "</note>";
         x.push(s);
       }
@@ -334,7 +351,7 @@
     return x.join("\n");
   }
 
-  const api = { parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize };
+  const api = { noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NoteFlowCore = api;
 })(typeof window !== "undefined" ? window : globalThis);
