@@ -56,6 +56,8 @@ A first bar that is short is engraved as a pickup; a bar that is too long is spl
 
 Labels under notes (toolbar "Ghi dưới nốt"): the typed token (`0.5D4`), the letter name (`F#4`), Vietnamese solfège (`Fa#`) or solfège with octave (`Fa#4`), in any combination. They are engraved as lyric lines, so they print and export with the score.
 
+Text sizes (toolbar): "Cỡ chữ dưới nốt" sets the size of those labels (60-230%), "Cỡ chữ tên bài" the size of the song title (6-60 pt).
+
 Line breaks: automatic, by `//` (click a bar in the score to toggle one), a fixed number of bars per line, or a number of notes per line (always broken at a barline).
 
 ## Run and build

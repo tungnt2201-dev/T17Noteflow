@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nf-version" content="1.5.0">
+<meta name="nf-version" content="1.6.0">
 <title>T17 NoteFlow Studio</title>
 <meta name="claude:search" content="A music notation editor demo: type notes as text (key, time signature, bars, durations) and it engraves a professional score on A4 pages. Choose where lines break by clicking a bar, or by a fixed number of bars or notes per line, play it back, and export PDF, SVG, PNG, MusicXML or MIDI. Looks like a desktop score editor with a text pane beside white sheet music pages.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -202,6 +202,8 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
         <button data-l="solf8" aria-pressed="false" title="Đô Rê Mi kèm quãng, ví dụ Fa#4">Đô Rê Mi + quãng</button>
       </div>
     </label>
+    <label title="Cỡ chữ ghi dưới nốt, so với cỡ mặc định. Tự co giãn theo cỡ khuông">Cỡ chữ dưới nốt <input type="number" id="labelPct" min="60" max="230" step="10" value="100">%</label>
+    <label title="Cỡ chữ tên bài hát (Title=) trên giấy in">Cỡ chữ tên bài <input type="number" id="titlePt" min="6" max="60" value="9">pt <span class="hint" id="titleUsed"></span></label>
     <label><input type="checkbox" id="autoBeam" checked style="width:18px;height:18px"> Tự nối đuôi theo phách</label>
     <label>Tempo <input type="number" id="bpm" min="20" max="300" value="80"></label>
   </div>
@@ -340,7 +342,7 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
   </main>
 
   <footer>
-    <span class="ver" id="ver" title="Phiên bản và ngày build">v1.5.0 · 20/12/2026</span>
+    <span class="ver" id="ver" title="Phiên bản và ngày build">v1.6.0 · 22/12/2026</span>
     <span>Giọng <b id="fKey">–</b></span>
     <span>Nhịp <b id="fTime">–</b></span>
     <span><b id="fBars">0</b> ô nhịp</span>
@@ -354,7 +356,7 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
   <div class="row"><button id="dlgNo">Hủy</button><button id="dlgOk" class="ok">OK</button></div></div></div>
 <div class="ctx" id="ctx" hidden></div>
 
-<script src="core.js?v=1.5.0"></script>
-<script src="app.js?v=1.5.0"></script>
+<script src="core.js?v=1.6.0"></script>
+<script src="app.js?v=1.6.0"></script>
 </body>
 </html>
