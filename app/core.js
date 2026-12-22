@@ -551,7 +551,7 @@
     if (meta.arranger) x.push(`<creator type="arranger">${esc(meta.arranger)}</creator>`);
     x.push("<encoding><software>T17 NoteFlow</software></encoding></identification>");
     const credit = (type, text, just, valign, size) => x.push(`<credit page="1"><credit-type>${type}</credit-type><credit-words justify="${just}" halign="${just}" valign="${valign}" font-size="${size}">${esc(text)}</credit-words></credit>`);
-    if (meta.title) credit("title", meta.title, "center", "top", 22);
+    if (meta.title) credit("title", meta.title, "center", "top", opts.titleSize || 22);
     if (meta.subtitle) credit("subtitle", meta.subtitle, "center", "top", 13);
     if (meta.composer) credit("composer", meta.composer, "right", "bottom", 11);
     if (meta.lyricist) credit("lyricist", meta.lyricist, "left", "bottom", 11);
@@ -621,7 +621,7 @@
     return x.join("\n");
   }
 
-  const VERSION = "1.5.0";
+  const VERSION = "1.6.0";
   const api = { version: VERSION, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize, playOrder, midiOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NoteFlowCore = api;

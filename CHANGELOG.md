@@ -2,6 +2,11 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 1.6.0 (2026-12-22)
+- "Cỡ chữ dưới nốt": size of the labels under the notes, 60-230% of the default; it follows the staff size. Tempo, directions, endings and bar numbers keep their own size.
+- "Cỡ chữ tên bài": size of the song title, 6-60 pt on paper. A title too long for the page is shrunk to fit one line, and the size used is shown.
+- Both apply on screen, in print and in PDF, SVG and PNG, and are remembered. MusicXML carries the title size.
+
 ## 1.5.0 (2026-12-20)
 - Library "Thư viện của tôi": save the song you are writing (Ctrl+S), reopen, rename, delete. Kept after closing the app. Source can still be exported as .txt from the export menu.
 - Colours and icon follow the T17 app family (navy to blue, new T17NOTE icon).

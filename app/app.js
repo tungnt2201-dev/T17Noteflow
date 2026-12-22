@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const Core = window.NoteFlowCore;
-  const APP_VERSION = "1.5.0";
+  const APP_VERSION = "1.6.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -63,6 +63,7 @@ Time=6/8
   const S = {
     name: Object.keys(SAMPLES)[0], text: SAMPLES[Object.keys(SAMPLES)[0]],
     mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0, labels: [],
+    labelPct: 100, titlePt: 9, // text sizes: labels under notes (% of default, follows the staff size) and song title (pt on paper)
     gap: "7", fit: "fixed", fitMin: 60, fitMax: 120, sound: "saxC", prog: "off", speed: 1, loop: 0, loopN: 2, range: null, libId: null
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem("nf-studio") || "{}")); } catch (e) {}
@@ -94,6 +95,7 @@ Time=6/8
     $("nPer").value = S.n; $("paper").value = S.paper; $("staff").value = S.staff; $("font").value = S.font;
     $("autoBeam").checked = S.autoBeam; $("bpm").value = S.bpm;
     $("gap").value = S.gap; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; $("sound").value = S.sound; $("loopN").value = S.loopN;
+    $("labelPct").value = S.labelPct; $("titlePt").value = S.titlePt;
     syncFit(); syncTransport();
   }
   function setDocName(n) {
@@ -137,6 +139,13 @@ Time=6/8
   $("fitMin").onchange = e => { S.fitMin = Math.min(200, Math.max(30, +e.target.value || 60)); if (S.fitMin > S.fitMax) S.fitMax = S.fitMin; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; schedule(0); };
   $("fitMax").onchange = e => { S.fitMax = Math.min(250, Math.max(30, +e.target.value || 120)); if (S.fitMax < S.fitMin) S.fitMin = S.fitMax; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; schedule(0); };
   $("font").onchange = e => { S.font = e.target.value; schedule(0); };
+  const sizeInput = (id, lo, hi, def) => {
+    const el = $(id), clamp = v => Math.min(hi, Math.max(lo, +v || def));
+    el.oninput = () => { if (+el.value >= lo && +el.value <= hi) { S[id] = +el.value; schedule(); } };
+    el.onchange = () => { S[id] = clamp(el.value); el.value = S[id]; schedule(0); };
+  };
+  sizeInput("labelPct", 60, 230, 100);
+  sizeInput("titlePt", 6, 60, 9);
   $("autoBeam").onchange = e => { S.autoBeam = e.target.checked; schedule(0); };
   $("bpm").oninput = e => { S.bpm = Math.min(300, Math.max(20, +e.target.value || 80)); schedule(); };
   src.oninput = () => { S.text = src.value; if (sample.value && SAMPLES[sample.value] !== src.value) { sample.value = ""; S.name = titleOf(src.value); setDocName(S.name); } schedule(); };
@@ -162,6 +171,34 @@ Time=6/8
 
   function setStatus(kind, html) { const st = $("status"); st.className = "msg" + (kind ? " " + kind : ""); st.innerHTML = html; }
 
+  // Verovio drops the font sizes of MusicXML credits and prints the whole header at the lyric size,
+  // so sizes are written into the MEI page header instead (first <rend> is the title when there is one).
+  const PT = 25.4 / 72 * 10; // 1 pt in Verovio page units (0.1 mm)
+  const TEXT_SIZE = 3.4;     // default text size in staff units
+  function setHeaderSizes(mei, titlePt, otherPt) {
+    let first = !!score.meta.title;
+    return mei.replace(/<pgHead[\s\S]*?<\/pgHead>/, h => h.replace(/<rend /g, () => {
+      const pt = first ? titlePt : otherPt; first = false;
+      return `<rend fontsize="${pt.toFixed(2)}pt" `;
+    }));
+  }
+  // lyricSize also drives tempo, directions, endings and bar numbers. Keep those at their own size
+  // so that only the labels under the notes change.
+  const keepTextSize = (mei, pt) => {
+    const wrap = t => t.trim() ? `<rend fontsize="${pt.toFixed(2)}pt">${t.trim()}</rend>` : t;
+    return mei
+      .replace(/(<dir\b[^>]*[^\/]>)([\s\S]*?)(<\/dir>)/g, (m, a, t, c) => a + wrap(t) + c)
+      .replace(/(<tempo\b[^>]*[^\/]>\s*(?:<rend\b[^>]*glyph\.auth[^>]*>[^<]*<\/rend>)?)([^<]*)(<\/tempo>)/g, (m, a, t, c) => a + wrap(t).replace(">= ", ">\u00a0= ") + c);
+  };
+  // endings and bar numbers have no text element in MEI: set their size in the engraved SVG
+  const keepNumberSize = (svg, k) => svg.replace(/(class="(?:voltaBracket|mNum)\b[^"]*"(?:(?!<\/g>)[\s\S])*?font-size=")(?!0px)([\d.]+)px/g, (m, a, v) => `${a}${Math.round(v / k)}px`);
+  // largest title size, up to the chosen one, that still fits on one line between the margins
+  function fitTitle(title, pt, width) {
+    const c = document.createElement("canvas").getContext("2d");
+    c.font = '100px Liberation, "Liberation Serif", "Times New Roman", Times, serif';
+    return Math.min(pt, width / (c.measureText(title).width / 100 * PT));
+  }
+
   function render() {
     if (!tk) return;
     stop();
@@ -171,7 +208,7 @@ Time=6/8
     if (!score.tempo) score.tempo = S.bpm;
     if (!score.measures.length) { $("pages").innerHTML = '<div class="loading">Chưa có nốt nào. Gõ thử: <code>| C4 D4 E4 F4 |</code></div>'; setStatus("", "Trống"); return; }
     breaks = Core.computeBreaks(score, S.mode, S.n);
-    xml = Core.toMusicXML(score, { breaks, labels: S.labels || [] });
+    xml = Core.toMusicXML(score, { breaks, labels: S.labels || [], titleSize: S.titlePt });
     scoreInstr = score.instr || null;
     const [pw, ph] = PAPER[S.paper];
     const optsFor = pct => ({
@@ -180,11 +217,20 @@ Time=6/8
       breaks: S.mode === "auto" ? "auto" : "smart", breaksSmartSb: 0, adjustPageHeight: false, svgViewBox: true,
       footer: "none", header: "auto", font: S.font, fontTextLiberation: true,
       spacingSystem: +S.gap || 7, spacingLinear: 0.25, spacingNonLinear: 0.6, minLastJustification: 0.6,
-      justifyVertically: false, mnumInterval: 0, svgHtml5: true, lyricSize: 3.4, lyricTopMinMargin: 3
+      justifyVertically: false, mnumInterval: 0, svgHtml5: true, lyricSize: TEXT_SIZE * S.labelPct / 100, lyricTopMinMargin: Math.min(8, 3 * Math.max(1, S.labelPct / 100))
     });
     const countSys = () => { let c = 0; for (let p = 1; p <= tk.getPageCount(); p++) c += new DOMParser().parseFromString(tk.renderToSVG(p), "image/svg+xml").querySelectorAll("g.system").length; return c; };
     let lastPct = null;
-    const engrave = pct => { lastPct = pct; tk.setOptions(optsFor(pct)); return tk.loadData(xml); };
+    const titlePt = score.meta.title ? fitTitle(score.meta.title, S.titlePt, pw - 280) : S.titlePt;
+    $("titleUsed").textContent = titlePt < S.titlePt ? `→ tên dài, đang dùng ${Math.floor(titlePt)}` : "";
+    tk.setOptions(optsFor(100));
+    const mei = tk.loadData(xml) ? tk.getMEI() : "";
+    const engrave = pct => {
+      lastPct = pct; tk.setOptions(optsFor(pct));
+      if (!mei) return tk.loadData(xml);
+      const pt = TEXT_SIZE * 9 * pct / 100 / PT, sized = setHeaderSizes(mei, titlePt, pt);
+      return tk.loadData(S.labelPct === 100 ? sized : keepTextSize(sized, pt));
+    };
     // largest whole-percent size in [lo, hi] for which ok() holds (ok is monotone: smaller size always fits better)
     const largest = (lo, hi, ok) => {
       engrave(hi); if (ok()) return { pct: hi, fits: true };
@@ -213,6 +259,7 @@ Time=6/8
     const n = tk.getPageCount();
     svgs = [];
     for (let p = 1; p <= n; p++) svgs.push(tk.renderToSVG(p));
+    if (S.labelPct !== 100) svgs = svgs.map(s => keepNumberSize(s, S.labelPct / 100));
     try { svgs = decorateJazz(svgs); } catch (e) { console.warn("jazz marks", e); }
     const box = $("pages");
     box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${Math.round(pw / 2100 * 820 * S.zoom)}px">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
