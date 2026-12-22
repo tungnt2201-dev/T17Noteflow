@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nf-version" content="1.6.0">
+<meta name="nf-version" content="1.7.0">
 <title>T17 NoteFlow Studio</title>
 <meta name="claude:search" content="A music notation editor demo: type notes as text (key, time signature, bars, durations) and it engraves a professional score on A4 pages. Choose where lines break by clicking a bar, or by a fixed number of bars or notes per line, play it back, and export PDF, SVG, PNG, MusicXML or MIDI. Looks like a desktop score editor with a text pane beside white sheet music pages.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,17 +47,28 @@ header .play{background:var(--hot);border-color:var(--hot);color:#fff;font-weigh
 .seg button.on{background:var(--top);color:#fff}
 :root[data-theme=dark] .seg button.on{background:var(--hot)}
 /* main */
-main{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);min-height:0}
-.side{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+main{display:grid;grid-template-columns:clamp(240px,var(--side,400px),max(240px,100% - 320px)) 9px minmax(0,1fr);min-height:0}
+.split{cursor:col-resize;touch-action:none;background:var(--panel);border-right:1px solid var(--line);display:grid;place-items:center}
+.split::before{content:"";width:3px;height:44px;border-radius:2px;background:var(--line)}
+.split:hover,.split.drag{background:var(--soft)}
+.split:hover::before,.split.drag::before{background:var(--hot)}
+.split:focus-visible{outline-offset:-2px}
+.side{background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
 .tabs button{flex:1;border:0;background:none;padding:10px 6px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;min-height:44px}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--hot)}
 .pane{display:none;flex:1;min-height:0;overflow:auto;padding:12px}
 .pane.on{display:flex;flex-direction:column;gap:10px}
-textarea{flex:1;min-height:260px;width:100%;resize:none;border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.6 "Cascadia Code",Consolas,"SFMono-Regular",monospace;background:var(--soft);color:var(--ink);tab-size:2}
+textarea{flex:1;min-height:260px;width:100%;resize:none;border:1px solid var(--line);border-radius:10px;padding:12px;font:var(--src-size,14px)/1.6 var(--src-font,"Cascadia Code",Consolas,"SFMono-Regular",monospace);background:var(--soft);color:var(--ink);tab-size:2}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button,.chip{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;min-height:36px;font-size:13px}
-.row button:hover{border-color:var(--hot)}
+.row button:hover:enabled{border-color:var(--hot)}
+.row button:disabled{opacity:.45;cursor:default}
+.edbar{align-items:center;font-size:13px;color:var(--muted)}
+.edbar label,.edfont{display:flex;align-items:center;gap:6px}
+.edbar input{width:58px;height:36px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 8px;color:var(--ink)}
+.edbar .chip,.edbar button{color:var(--ink)}
+.edbar button{min-width:112px;font-variant-numeric:tabular-nums}
 .msg{font-size:13px;border-radius:8px;padding:8px 10px;background:var(--soft)}
 .msg.err{background:#ffe3ec;color:#8a0f3c}
 .msg.warn{background:#fff4d6;color:#6a4b00}
@@ -74,9 +85,10 @@ h3{font:600 15px "Space Grotesk",sans-serif;margin:6px 0 0}
 .steps b{display:block;font-size:14px}
 .hint{font-size:12.5px;color:var(--muted)}
 /* desk */
-.desk{overflow:auto;min-height:0;padding:24px 16px 60px;position:relative}
-.pages{display:flex;flex-direction:column;align-items:center;gap:22px;transform-origin:top center}
-.page{background:#fff;color:#000;box-shadow:0 2px 4px rgba(16,32,74,.12),0 18px 40px rgba(16,32,74,.18);position:relative;width:min(100%,var(--pw));}
+.deskwrap{position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0}
+.desk{overflow:auto;scrollbar-gutter:stable;min-height:0;padding:24px 16px 60px;position:relative}
+.pages{width:max-content;min-width:100%;display:flex;flex-direction:column;align-items:center;gap:22px;transform-origin:top center}
+.page{background:#fff;color:#000;box-shadow:0 2px 4px rgba(16,32,74,.12),0 18px 40px rgba(16,32,74,.18);position:relative;width:var(--pw)}
 .page svg{display:block;width:100%;height:auto}
 .page .pno{position:absolute;bottom:10px;left:0;right:0;text-align:center;font:12px "Times New Roman",serif;color:#555}
 .page g.measure{cursor:pointer}
@@ -87,10 +99,13 @@ h3{font:600 15px "Space Grotesk",sans-serif;margin:6px 0 0}
 .loading{display:grid;place-items:center;height:60vh;color:var(--muted);text-align:center}
 .bar{width:260px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:10px auto}
 .bar i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s}
-.zoom{position:sticky;bottom:0;float:right;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(16,32,74,.15);z-index:5}
+.zoom{position:absolute;bottom:14px;right:28px;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;box-shadow:0 6px 20px rgba(16,32,74,.15);z-index:5}
 .zoom button{border:0;background:none;min-width:36px;min-height:36px;border-radius:6px;font-weight:600}
 .zoom button:hover{background:var(--soft)}
 .zoom span{display:grid;place-items:center;min-width:48px;font-size:13px}
+.countdown{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--top);color:#fff;padding:8px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(16,32,74,.35);pointer-events:none;z-index:6;white-space:nowrap}
+.countdown[hidden]{display:none}
+.countdown b{font:600 30px/1 "Space Grotesk",sans-serif;color:var(--cyan);min-width:1.2em;text-align:center;font-variant-numeric:tabular-nums}
 /* status */
 footer{display:flex;gap:16px;align-items:center;padding:6px 14px;font-size:12.5px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
 footer b{color:var(--ink);font-weight:600}
@@ -129,7 +144,8 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
 @media(max-width:860px){
   body{overflow:auto}.app{height:auto;min-height:100vh}
   main{grid-template-columns:minmax(0,1fr)}
-  .side{border-right:0;border-bottom:1px solid var(--line)}
+  .split{display:none}
+  .side{border-bottom:1px solid var(--line)}
   textarea{min-height:220px}
   .desk{min-height:70vh}
   .logo span{display:none}
@@ -138,9 +154,9 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
   @page{size:auto;margin:0}
   html,body{height:auto;overflow:visible;background:#fff}
   .app{display:block;height:auto}
-  header,.ribbon,.side,footer,.zoom,.toast,.pf-layer,.ctx,.dlg{display:none!important}
-  main{display:block}.desk{overflow:visible;padding:0}
-  .pages{gap:0}.page{width:100%!important;box-shadow:none;break-after:page}
+  header,.ribbon,.side,footer,.zoom,.split,.countdown,.toast,.pf-layer,.ctx,.dlg{display:none!important}
+  main,.deskwrap{display:block}.desk{overflow:visible;padding:0}
+  .pages{gap:0;width:100%}.page{width:100%!important;box-shadow:none;break-after:page}
   .page g.note.playing,.page g.note.playing *{fill:#000;stroke:#000}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -217,6 +233,7 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
       <div class="seg" id="loopSeg"><button data-lp="0">Tắt</button><button data-lp="-1">∞ Mãi mãi</button><button data-lp="n">N lần</button></div>
       <input type="number" id="loopN" class="sm" min="2" max="99" value="2" aria-label="Số lần lặp">
     </label>
+    <label title="Thời gian nghỉ trước mỗi lần lặp lại, để người chơi kịp chuẩn bị. 0 = lặp liền không nghỉ">Nghỉ giữa mỗi lần lặp <input type="number" id="loopGap" class="sm" min="0" max="60" step="0.5" value="0"> giây</label>
     <label>Tốc độ
       <div class="seg" id="speedSeg"><button data-sp="0.5">50%</button><button data-sp="0.75">75%</button><button data-sp="1">100%</button><button data-sp="1.25">125%</button></div>
     </label>
@@ -247,6 +264,13 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
           <select id="sample" class="chip" aria-label="Bài mẫu"></select>
           <button id="btnBreakHelp" title="Chèn ký hiệu xuống dòng tại con trỏ">Chèn //</button>
           <button id="btnBar" title="Chèn vạch nhịp tại con trỏ">Chèn |</button>
+        </div>
+        <div class="row edbar">
+          <button id="btnUndo" title="Hoàn tác (Ctrl+Z)" disabled>↶ Undo</button>
+          <button id="btnRedo" title="Làm lại (Ctrl+Y)" disabled>↷ Redo</button>
+          <span class="edfont"><label title="Phông chữ của khung soạn">Font
+            <select id="srcFont" class="chip"></select></label>
+          <label title="Cỡ chữ của khung soạn">Cỡ <input type="number" id="srcSize" min="10" max="40" value="14"></label></span>
         </div>
         <textarea id="src" spellcheck="false" aria-label="Nội dung bản nhạc"></textarea>
         <div id="status" class="msg">Đang tải bộ khắc nhạc…</div>
@@ -333,16 +357,21 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
       </section>
     </aside>
 
+    <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Độ rộng khung bên trái" tabindex="0" title="Kéo để đổi độ rộng khung bên trái. Nhấp đúp để về mặc định"></div>
+
+    <div class="deskwrap">
     <section class="desk" id="desk">
       <div class="pages" id="pages">
         <div class="loading"><div>Đang tải bộ khắc nhạc Verovio<div class="bar"><i id="loadBar"></i></div><span id="loadTxt"></span></div></div>
       </div>
-      <div class="zoom"><button id="zOut" aria-label="Thu nhỏ">−</button><span id="zVal">100%</span><button id="zIn" aria-label="Phóng to">+</button><button id="zFit" title="Vừa chiều rộng">⤢</button></div>
     </section>
+      <div class="zoom"><button id="zOut" aria-label="Thu nhỏ">−</button><span id="zVal" title="Ctrl + lăn chuột để phóng to / thu nhỏ bản nhạc">100%</span><button id="zIn" aria-label="Phóng to">+</button><button id="zFit" title="Vừa chiều rộng">⤢</button></div>
+      <div class="countdown" id="rest" hidden><span id="restTxt"></span><b id="restN"></b></div>
+    </div>
   </main>
 
   <footer>
-    <span class="ver" id="ver" title="Phiên bản và ngày build">v1.6.0 · 22/12/2026</span>
+    <span class="ver" id="ver" title="Phiên bản và ngày build">v1.7.0 · 22/12/2026</span>
     <span>Giọng <b id="fKey">–</b></span>
     <span>Nhịp <b id="fTime">–</b></span>
     <span><b id="fBars">0</b> ô nhịp</span>
@@ -356,7 +385,7 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
   <div class="row"><button id="dlgNo">Hủy</button><button id="dlgOk" class="ok">OK</button></div></div></div>
 <div class="ctx" id="ctx" hidden></div>
 
-<script src="core.js?v=1.6.0"></script>
-<script src="app.js?v=1.6.0"></script>
+<script src="core.js?v=1.7.0"></script>
+<script src="app.js?v=1.7.0"></script>
 </body>
 </html>

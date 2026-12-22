@@ -2,6 +2,13 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 1.7.0 (2026-12-22)
+- Ctrl + mouse wheel (or a trackpad pinch) zooms only the score, around the pointer. The rest of the window keeps its size. Zooming in past the window width now works, with scrolling.
+- The left panel can be made wider or narrower by dragging its right edge; double-click restores the default width.
+- Font and size (10-40) of the text editor.
+- "Nghỉ giữa mỗi lần lặp": rest of 0-60 seconds before each repeat, with a countdown on the score.
+- Undo / Redo buttons (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) for the last 100 edits, including line breaks set by clicking a bar and opening another song.
+
 ## 1.6.0 (2026-12-22)
 - "Cỡ chữ dưới nốt": size of the labels under the notes, 60-230% of the default; it follows the staff size. Tempo, directions, endings and bar numbers keep their own size.
 - "Cỡ chữ tên bài": size of the song title, 6-60 pt on paper. A title too long for the page is shrunk to fit one line, and the size used is shown.

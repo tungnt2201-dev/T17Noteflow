@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const Core = window.NoteFlowCore;
-  const APP_VERSION = "1.6.0";
+  const APP_VERSION = "1.7.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -64,7 +64,8 @@ Time=6/8
     name: Object.keys(SAMPLES)[0], text: SAMPLES[Object.keys(SAMPLES)[0]],
     mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0, labels: [],
     labelPct: 100, titlePt: 9, // text sizes: labels under notes (% of default, follows the staff size) and song title (pt on paper)
-    gap: "7", fit: "fixed", fitMin: 60, fitMax: 120, sound: "saxC", prog: "off", speed: 1, loop: 0, loopN: 2, range: null, libId: null
+    gap: "7", fit: "fixed", fitMin: 60, fitMax: 120, sound: "saxC", prog: "off", speed: 1, loop: 0, loopN: 2, range: null, libId: null,
+    loopGap: 0, sideW: 400, srcFont: "", srcSize: 14 // rest before each repeat (seconds), left panel width (px), editor font
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem("nf-studio") || "{}")); } catch (e) {}
   S.zoom = 0; // always fit the page to the window on open
@@ -86,6 +87,19 @@ Time=6/8
 
   // ---------- controls ----------
   const src = $("src");
+  // editor fonts: all ship with Windows, with fallbacks for other systems
+  const SRC_FONTS = {
+    "": ["Cascadia Code", '"Cascadia Code",Consolas,"SFMono-Regular",monospace'], consolas: ["Consolas", "Consolas,monospace"],
+    courier: ["Courier New", '"Courier New",Courier,monospace'], lucida: ["Lucida Console", '"Lucida Console",Monaco,monospace'],
+    segoe: ["Segoe UI", '"Segoe UI",system-ui,sans-serif'], arial: ["Arial", "Arial,Helvetica,sans-serif"],
+    verdana: ["Verdana", "Verdana,Geneva,sans-serif"], tahoma: ["Tahoma", "Tahoma,Geneva,sans-serif"], times: ["Times New Roman", '"Times New Roman",Times,serif']
+  };
+  $("srcFont").innerHTML = Object.entries(SRC_FONTS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("");
+  function syncEditorFont() {
+    if (!SRC_FONTS[S.srcFont]) S.srcFont = "";
+    $("srcFont").value = S.srcFont; $("srcSize").value = S.srcSize;
+    src.style.setProperty("--src-font", SRC_FONTS[S.srcFont][1]); src.style.setProperty("--src-size", S.srcSize + "px");
+  }
   const sample = $("sample");
   sample.innerHTML = Object.keys(SAMPLES).map(k => `<option>${esc(k)}</option>`).join("") + `<option value="">— Đang soạn —</option>`;
   function applyState() {
@@ -96,12 +110,38 @@ Time=6/8
     $("autoBeam").checked = S.autoBeam; $("bpm").value = S.bpm;
     $("gap").value = S.gap; $("fitMin").value = S.fitMin; $("fitMax").value = S.fitMax; $("sound").value = S.sound; $("loopN").value = S.loopN;
     $("labelPct").value = S.labelPct; $("titlePt").value = S.titlePt;
-    syncFit(); syncTransport();
+    $("loopGap").value = S.loopGap;
+    syncFit(); syncTransport(); syncEditorFont(); syncSide();
   }
   function setDocName(n) {
     $("docName").textContent = n || "Bài chưa đặt tên";
     if (NL) Neutralino.window.setTitle(`${n || "Bài chưa đặt tên"} — T17 NoteFlow Studio`).catch(() => {});
   }
+
+  // ---------- left panel width ----------
+  const SIDE_MIN = 240, DESK_MIN = 320, SIDE_DEFAULT = 400; // same limits as the grid in index.html
+  const split = $("split");
+  function syncSide() {
+    split.parentElement.style.setProperty("--side", S.sideW + "px");
+    split.setAttribute("aria-valuemin", SIDE_MIN); split.setAttribute("aria-valuenow", S.sideW);
+  }
+  function setSide(w) {
+    S.sideW = Math.round(Math.max(SIDE_MIN, Math.min(split.parentElement.clientWidth - DESK_MIN, w)));
+    syncSide(); persist();
+  }
+  split.onpointerdown = e => {
+    if (e.button) return;
+    const dx = e.clientX - split.getBoundingClientRect().left;
+    split.setPointerCapture(e.pointerId); split.classList.add("drag");
+    split.onpointermove = ev => setSide(ev.clientX - dx - split.parentElement.getBoundingClientRect().left);
+  };
+  split.onlostpointercapture = () => { split.onpointermove = null; split.classList.remove("drag"); };
+  split.ondblclick = () => setSide(SIDE_DEFAULT);
+  split.onkeydown = e => {
+    const d = { ArrowLeft: -20, ArrowRight: 20 }[e.key]; if (!d) return;
+    e.preventDefault(); setSide(split.getBoundingClientRect().left - split.parentElement.getBoundingClientRect().left + d);
+  };
+
   applyState();
 
   const LABEL_ORDER = ["raw", "name", "solf", "solf8"];
@@ -148,12 +188,80 @@ Time=6/8
   sizeInput("titlePt", 6, 60, 9);
   $("autoBeam").onchange = e => { S.autoBeam = e.target.checked; schedule(0); };
   $("bpm").oninput = e => { S.bpm = Math.min(300, Math.max(20, +e.target.value || 80)); schedule(); };
-  src.oninput = () => { S.text = src.value; if (sample.value && SAMPLES[sample.value] !== src.value) { sample.value = ""; S.name = titleOf(src.value); setDocName(S.name); } schedule(); };
-  sample.onchange = () => { if (!sample.value) return; S.libId = null; $("lib").value = ""; S.name = sample.value; src.value = S.text = SAMPLES[sample.value]; setDocName(S.name); schedule(0); };
+  $("srcFont").onchange = e => { S.srcFont = e.target.value; syncEditorFont(); persist(); };
+  $("srcSize").oninput = e => { const v = +e.target.value; if (v >= 10 && v <= 40) { S.srcSize = v; src.style.setProperty("--src-size", v + "px"); persist(); } };
+  $("srcSize").onchange = e => { S.srcSize = Math.min(40, Math.max(10, +e.target.value || 14)); syncEditorFont(); persist(); };
+
+  // ---------- editing history ----------
+  // The browser's own undo is lost whenever the app writes to the text box (line break clicks, opening a song),
+  // so every change goes through here. A snapshot also knows which song it belongs to: undoing past
+  // "open another song" brings back that song, and Ctrl+S then still saves to the right library entry.
+  const UNDO_MAX = 100, TYPING_PAUSE = 700;
+  let doc = {}, past = [], future = [], cur, lastType = 0;
+  const snap = () => ({ text: src.value, a: src.selectionStart, b: src.selectionEnd, doc });
+  function syncHistory() {
+    for (const [id, n] of [["btnUndo", past.length], ["btnRedo", future.length]]) {
+      const b = $(id), name = id === "btnUndo" ? "↶ Undo" : "↷ Redo"; b.disabled = !n; b.textContent = n ? `${name} (${n})` : name;
+    }
+  }
+  function resetHistory() { past = []; future = []; cur = snap(); lastType = 0; syncHistory(); }
+  function record(merge) {
+    if (src.value === cur.text && doc === cur.doc) return;
+    if (!merge) { past.push(cur); if (past.length > UNDO_MAX) past.shift(); }
+    future = []; cur = snap(); syncHistory();
+  }
+  const markCaret = () => { if (src.value === cur.text) { cur.a = src.selectionStart; cur.b = src.selectionEnd; } };
+  function syncSample() { sample.value = !S.libId && SAMPLES[S.name] === src.value ? S.name : ""; }
+  // the app edits the current song
+  function editText(text) {
+    markCaret(); const top = src.scrollTop, { a, b } = cur;
+    src.value = text; src.setSelectionRange(a, b); src.scrollTop = top;
+    lastType = 0; record(false); textChanged(0);
+  }
+  // another song replaces the current one
+  function openSong(text, name, libId = null) {
+    markCaret(); doc.name = S.name; doc.libId = S.libId; doc = {};
+    S.libId = libId; S.name = name; src.value = S.text = text; src.setSelectionRange(0, 0); src.scrollTop = 0;
+    lastType = 0; record(false);
+    $("lib").value = libId || ""; syncSample(); setDocName(name); schedule(0);
+  }
+  function textChanged(ms) {
+    S.text = src.value;
+    if (sample.value && SAMPLES[sample.value] !== src.value) { S.name = titleOf(src.value); setDocName(S.name); }
+    syncSample(); schedule(ms);
+  }
+  function travel(from, to) {
+    if (!from.length) return;
+    markCaret(); to.push(cur); cur = from.pop(); lastType = 0;
+    src.value = S.text = cur.text; src.setSelectionRange(cur.a, cur.b);
+    if (document.activeElement === src) { src.blur(); src.focus(); } // scrolls to the caret
+    if (cur.doc !== doc) {
+      doc.name = S.name; doc.libId = S.libId; doc = cur.doc;
+      const it = lib.find(x => x.id === doc.libId);
+      S.libId = it ? it.id : null; S.name = it ? it.name : doc.name;
+      $("lib").value = S.libId || ""; setDocName(S.name); setRange(null);
+    }
+    syncSample(); syncHistory(); schedule(80);
+  }
+  const undo = () => travel(past, future), redo = () => travel(future, past);
+  for (const [id, fn] of [["btnUndo", undo], ["btnRedo", redo]]) { $(id).onmousedown = e => e.preventDefault(); $(id).onclick = fn; } // keep the caret in the text box
+  src.addEventListener("beforeinput", e => {
+    if (e.inputType === "historyUndo" || e.inputType === "historyRedo") { e.preventDefault(); e.inputType === "historyUndo" ? undo() : redo(); } // from the right-click menu
+    else markCaret();
+  });
+  // typing without a pause is one step, up to the end of each word
+  src.oninput = e => {
+    const typing = /^(insertText|insertCompositionText|deleteContent(Back|For)ward)$/.test(e.inputType || ""), now = Date.now();
+    record(typing && now - lastType < TYPING_PAUSE);
+    lastType = typing && !/\s$/.test(e.data || "") ? now : 0;
+    textChanged();
+  };
+  resetHistory();
+  sample.onchange = () => { if (sample.value) openSong(SAMPLES[sample.value], sample.value); };
 
   function insertAtCursor(str) {
-    const a = src.selectionStart, b = src.selectionEnd;
-    src.setRangeText(str, a, b, "end"); src.focus(); src.dispatchEvent(new Event("input"));
+    markCaret(); src.setRangeText(str, src.selectionStart, src.selectionEnd, "end"); src.focus();
+    lastType = 0; record(false); textChanged();
   }
   $("btnBreakHelp").onclick = () => insertAtCursor(" // ");
   $("btnBar").onclick = () => insertAtCursor(" | ");
@@ -262,7 +370,8 @@ Time=6/8
     if (S.labelPct !== 100) svgs = svgs.map(s => keepNumberSize(s, S.labelPct / 100));
     try { svgs = decorateJazz(svgs); } catch (e) { console.warn("jazz marks", e); }
     const box = $("pages");
-    box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${Math.round(pw / 2100 * 820 * S.zoom)}px">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
+    if (fitWidth) zoomToFit(); // the paper size may have changed
+    box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${pageWidth()}">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
     measureEls = [...box.querySelectorAll("g.measure")];
     measureEls.forEach((g, i) => { g.dataset.i = i; g.classList.toggle("brk", !!breaks[i]); });
     clampRange(); drawRange();
@@ -328,24 +437,46 @@ Time=6/8
     if (i === score.measures.length - 1) { toast("Đây là ô nhịp cuối bài"); return; }
     if (m.srcEnd == null) { toast("Ô này do app tự chia từ một ô thừa phách. Thêm | vào nguồn để đặt điểm xuống dòng."); return; }
     const t = src.value, after = t.slice(m.srcEnd), mm = after.match(/^[ \t]*\/\/[ \t]?/);
-    if (mm) { src.value = t.slice(0, m.srcEnd) + after.slice(mm[0].length); toast(`Bỏ xuống dòng sau ô nhịp ${i + 1}`); }
+    if (mm) { editText(t.slice(0, m.srcEnd) + after.slice(mm[0].length)); toast(`Bỏ xuống dòng sau ô nhịp ${i + 1}`); }
     else if (breaks[i] && !m.breakAfter) { toast(`Ô ${i + 1} đang xuống dòng do chế độ "${S.mode === "bars" ? "số ô nhịp" : "số nốt"}". Chọn "Theo //" để tự đặt từng chỗ.`); return; }
-    else { src.value = t.slice(0, m.srcEnd) + " //" + after; toast(`Xuống dòng sau ô nhịp ${i + 1}`); }
-    S.text = src.value; schedule(0);
+    else { editText(t.slice(0, m.srcEnd) + " //" + after); toast(`Xuống dòng sau ô nhịp ${i + 1}`); }
   });
 
   // ---------- zoom ----------
+  const ZOOM_MIN = 0.25, ZOOM_MAX = 4;
+  const pageWidth = () => Math.round(PAPER[S.paper][0] / 2100 * 820 * S.zoom) + "px";
+  let fitWidth = true; // keep the page as wide as the desk until a zoom is chosen
   function applyZoom() {
     $("zVal").textContent = Math.round(S.zoom * 100) + "%";
-    const pw = PAPER[S.paper][0];
-    document.querySelectorAll(".page").forEach(p => p.style.setProperty("--pw", Math.round(pw / 2100 * 820 * S.zoom) + "px"));
-    persist();
+    document.querySelectorAll(".page").forEach(p => p.style.setProperty("--pw", pageWidth()));
   }
-  $("zIn").onclick = () => { S.zoom = Math.min(2.5, +(S.zoom + 0.1).toFixed(2)); applyZoom(); };
-  $("zOut").onclick = () => { S.zoom = Math.max(0.4, +(S.zoom - 0.1).toFixed(2)); applyZoom(); };
-  $("zFit").onclick = () => { const w = $("desk").clientWidth - 40, pw = PAPER[S.paper][0]; S.zoom = +(w / (pw / 2100 * 820)).toFixed(2); applyZoom(); };
-  if (!S.zoom) { S.zoom = 1; requestAnimationFrame(() => $("zFit").onclick()); }
-  applyZoom();
+  // zoom to z, keeping the point of the score at (x, y) in place (default: middle of the desk)
+  function zoomTo(z, x, y) {
+    const desk = $("desk"), d = desk.getBoundingClientRect();
+    if (x == null) { x = d.left + desk.clientWidth / 2; y = d.top + desk.clientHeight / 2; }
+    const gap = p => { const r = p.getBoundingClientRect(); return Math.max(r.top - y, y - r.bottom, 0); };
+    const page = [...document.querySelectorAll(".page")].reduce((m, p) => !m || gap(p) < gap(m) ? p : m, null);
+    const r0 = page && page.getBoundingClientRect();
+    S.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); fitWidth = false; applyZoom();
+    if (!page) return;
+    const r = page.getBoundingClientRect(), k = r.width / r0.width;
+    desk.scrollBy({ left: r.left + (x - r0.left) * k - x, top: r.top + (y - r0.top) * k - y, behavior: "instant" });
+  }
+  function zoomToFit() { fitWidth = true; S.zoom = Math.max(ZOOM_MIN, ($("desk").clientWidth - 40) / (PAPER[S.paper][0] / 2100 * 820)); applyZoom(); }
+  $("zIn").onclick = () => zoomTo(Math.round(S.zoom * 10 + 1) / 10);
+  $("zOut").onclick = () => zoomTo(Math.round(S.zoom * 10 - 1) / 10);
+  $("zFit").onclick = zoomToFit;
+  new ResizeObserver(() => { if (fitWidth) zoomToFit(); }).observe($("desk"));
+  // Ctrl + wheel (or a trackpad pinch) anywhere zooms the score only, never the whole window
+  let wheel = null;
+  document.addEventListener("wheel", e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const dy = e.deltaY * (e.deltaMode ? 33 : 1), over = $("desk").contains(e.target);
+    if (!wheel) requestAnimationFrame(() => { const w = wheel; wheel = null; zoomTo(S.zoom * Math.exp(w.step), w.x, w.y); });
+    wheel = { step: (wheel ? wheel.step : 0) + Math.max(-.1, Math.min(.1, -dy * .01)), x: over ? e.clientX : null, y: over ? e.clientY : null };
+  }, { passive: false, capture: true });
+  zoomToFit();
 
   // ---------- sound ----------
   const SAX = {
@@ -470,6 +601,7 @@ Time=6/8
   }
   document.querySelectorAll("#loopSeg button").forEach(b => b.onclick = () => { S.loop = b.dataset.lp === "n" ? Math.max(2, S.loopN | 0) : +b.dataset.lp; syncTransport(); persist(); });
   $("loopN").onchange = e => { S.loopN = Math.min(99, Math.max(2, +e.target.value || 2)); e.target.value = S.loopN; if (S.loop > 1) S.loop = S.loopN; syncTransport(); persist(); };
+  $("loopGap").onchange = e => { S.loopGap = Math.min(60, Math.max(0, +e.target.value || 0)); e.target.value = S.loopGap; persist(); };
   document.querySelectorAll("#speedSeg button").forEach(b => b.onclick = () => { S.speed = +b.dataset.sp; syncTransport(); persist(); });
   document.querySelectorAll("#progSeg button").forEach(b => b.onclick = () => { S.prog = b.dataset.pg; syncTransport(); persist(); if (playing) { clearProg(); buildProg(); } });
   $("sound").onchange = e => { S.sound = e.target.value; persist(); if (!playing) preview(); };
@@ -530,7 +662,7 @@ Time=6/8
     }
     return tl;
   }
-  function scheduleLoop(base, passNo) {
+  function scheduleLoop(base) {
     const r = S.range || { from: 0, to: score.measures.length - 1 };
     const seq = Core.playOrder(score.measures, r.from, r.to), sp = 1 / S.speed;
     let acc = 0;
@@ -553,7 +685,7 @@ Time=6/8
     try { ensureAC(); ac.resume(); } catch (e) { toast("Trình duyệt không cho phát âm thanh"); return; }
     timeline = buildTimeline(); queue = []; passes = 1; active = new Map();
     const t0 = ac.currentTime + 0.15;
-    passEnd = scheduleLoop(t0, 1); nextScheduled = false;
+    passEnd = scheduleLoop(t0); rest = { from: 0, to: 0, queued: false };
     buildProg();
     playing = true; setPlayBtn(true);
     const my = ++runId;
@@ -562,31 +694,52 @@ Time=6/8
       const now = ac.currentTime;
       while (queue.length && queue[0].t <= now) {
         const ev = queue.shift();
-        if (ev.type === "reset") { lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); active.clear(); if (prog) prog.forEach(el => el.style.width = "0%"); }
+        if (ev.type === "reset") resetMarks();
         else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); }
         else { byId(ev.id)?.classList.remove("playing"); lit.delete(ev.id); setFill(ev.id, 1); active.delete(ev.id); }
       }
       active.forEach((ev, id) => setFill(id, (now - ev.ton) / Math.max(.001, ev.toff - ev.ton)));
-      if (!nextScheduled && (S.loop === -1 || passes < S.loop) && now > passEnd - 0.5) { passes++; passEnd = scheduleLoop(passEnd, passes); }
-      else if (!queue.length && now > passEnd && !(S.loop === -1 || passes < S.loop)) { stop(); return; }
+      // rest = the pause before the next pass; that pass is queued half a second ahead so its sound starts on time
+      const more = S.loop === -1 || passes < S.loop;
+      if (rest.queued && now >= rest.to) rest.queued = false;
+      if (!rest.queued && more) {
+        rest.from = passEnd; rest.to = passEnd + S.loopGap;
+        if (now > rest.to - 0.5) { rest.to = Math.max(rest.to, now + .05); rest.queued = true; passes++; passEnd = scheduleLoop(rest.to); }
+      } else if (!rest.queued && !queue.length && now > passEnd) { stop(); return; }
+      showRest((rest.queued || more) && S.loopGap > 0 && now >= rest.from ? rest.to - now : 0);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
   }
-  let passes = 1, passEnd = 0, nextScheduled = false, active = new Map();
+  let passes = 1, passEnd = 0, rest = null, active = new Map();
+  function resetMarks() { lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); active.clear(); if (prog) prog.forEach(el => el.style.width = "0%"); }
+  // countdown to the next pass; the score goes back to the start of the range meanwhile
+  function showRest(left) {
+    const el = $("rest"), on = left > 0;
+    if (on) {
+      const next = rest.queued ? passes : passes + 1;
+      $("restTxt").textContent = `Chuẩn bị lượt ${next}${S.loop > 1 ? "/" + S.loop : ""}`; $("restN").textContent = Math.ceil(left);
+      if (el.hidden) { resetMarks(); const g = measureEls[S.range ? S.range.from : 0]; if (g) scrollIntoViewIfNeeded(g); }
+    }
+    el.hidden = !on;
+  }
   function setPlayBtn(on) { const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
   function scrollIntoViewIfNeeded(el) {
     const r = el.getBoundingClientRect(), d = $("desk").getBoundingClientRect();
     if (r.top < d.top + 40 || r.bottom > d.bottom - 40) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function stop() {
-    playing = false; runId++; cancelAnimationFrame(raf); setPlayBtn(false); queue = [];
+    playing = false; runId++; cancelAnimationFrame(raf); setPlayBtn(false); showRest(0); queue = [];
     lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); clearProg(); active = new Map();
     if (ac) { ac.close(); ac = null; }
   }
   $("btnPlay").onclick = () => playing ? stop() : play();
   document.addEventListener("keydown", e => {
     if (e.code === "Space" && document.activeElement !== src && !/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); playing ? stop() : play(); }
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === "z" || k === "y") && (document.activeElement === src || !/INPUT|TEXTAREA/.test(document.activeElement.tagName))) {
+      e.preventDefault(); if ($("dlg").hidden && !e.isComposing) k === "y" || e.shiftKey ? redo() : undo();
+    }
     if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); libSave(false); }
     if ((e.ctrlKey || e.metaKey) && e.key === "o") { e.preventDefault(); $("btnOpen").click(); }
     if ((e.ctrlKey || e.metaKey) && e.key === "p" && !$("btnPrint").hidden) { e.preventDefault(); window.print(); }
@@ -675,7 +828,7 @@ Time=6/8
   $("libSaveAs").onclick = () => libSave(true);
   $("lib").onchange = e => {
     const it = lib.find(x => x.id === e.target.value); if (!it) return;
-    S.libId = it.id; S.name = it.name; src.value = S.text = it.text; sample.value = ""; setDocName(it.name); setRange(null); schedule(0); toast(`Đã mở "${it.name}"`);
+    setRange(null); openSong(it.text, it.name, it.id); toast(`Đã mở "${it.name}"`);
   };
   $("libRename").onclick = async () => {
     const it = lib.find(x => x.id === S.libId); if (!it) { toast("Chọn một bài trong thư viện trước"); return; }
@@ -688,10 +841,10 @@ Time=6/8
     lib = lib.filter(x => x !== it); S.libId = null; libPersist(); libRender(); toast("Đã xóa khỏi thư viện");
   };
   libRender();
-  $("btnNew").onclick = () => { S.libId = null; $("lib").value = ""; sample.value = ""; S.name = "Bài mới"; src.value = S.text = "Title=Bài mới\nKey=C major\nTime=4/4\nTempo=90\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |\n"; setDocName(S.name); src.focus(); schedule(0); };
+  $("btnNew").onclick = () => { openSong("Title=Bài mới\nKey=C major\nTime=4/4\nTempo=90\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |\n", "Bài mới"); src.focus(); };
   function openText(t) {
     if (/<score-partwise|<score-timewise/.test(t)) { toast("Chưa hỗ trợ mở MusicXML: hãy mở file .txt nguồn NoteFlow"); return; }
-    S.libId = null; $("lib").value = ""; sample.value = ""; src.value = S.text = t; S.name = titleOf(t); setDocName(S.name); schedule(0);
+    openSong(t, titleOf(t));
   }
   $("btnOpen").onclick = async () => {
     if (!NL) return $("fileIn").click();
@@ -883,7 +1036,7 @@ Time=6/8
     });
     tk = new window.verovio.toolkit();
     if (NL) {
-      try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); syncLabels(); } catch (e) {}
+      try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); syncLabels(); resetHistory(); } catch (e) {}
       try { const l = JSON.parse(await Neutralino.storage.getData("lib")); if (Array.isArray(l) && l.length >= lib.length) { lib = l; libRender(); } } catch (e) {}
     }
     render();
@@ -891,5 +1044,5 @@ Time=6/8
   boot().catch(e => { $("pages").innerHTML = `<div class="loading">Không khởi động được bộ khắc nhạc: ${esc(e.message)}</div>`; });
 
   window.claude?.hot?.snapshot?.(() => ({ text: src.value }));
-  window.claude?.hot?.ready?.(d => { if (d && typeof d.text === "string" && d.text !== src.value) { src.value = S.text = d.text; schedule(0); } });
+  window.claude?.hot?.ready?.(d => { if (d && typeof d.text === "string" && d.text !== src.value) editText(d.text); });
 }

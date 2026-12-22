@@ -58,6 +58,8 @@ Labels under notes (toolbar "Ghi dưới nốt"): the typed token (`0.5D4`), the
 
 Text sizes (toolbar): "Cỡ chữ dưới nốt" sets the size of those labels (60-230%), "Cỡ chữ tên bài" the size of the song title (6-60 pt).
 
+Editor: drag the edge of the left panel to resize it, pick its font and size above the text, and undo or redo the last 100 edits (Ctrl+Z / Ctrl+Y). Ctrl + mouse wheel zooms the score only. "Nghỉ giữa mỗi lần lặp" adds a rest of up to 60 seconds before each repeat, with a countdown.
+
 Line breaks: automatic, by `//` (click a bar in the score to toggle one), a fixed number of bars per line, or a number of notes per line (always broken at a barline).
 
 ## Run and build
