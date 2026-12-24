@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the T17NOTE icon, drawn inside the safe zone of an adaptive icon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="256" android:viewportHeight="256">
+    <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="128" android:pivotY="128">
+        <path android:pathData="M40,92H216M40,118H216M40,144H216M40,170H216M40,196H216" android:strokeColor="#8CFFFFFF" android:strokeWidth="5" android:strokeLineCap="round" />
+        <group android:rotation="-20" android:pivotX="96" android:pivotY="170"><path android:pathData="M77,170a19,14 0 1,0 38,0a19,14 0 1,0 -38,0" android:fillColor="#FFFFFF" /></group>
+        <group android:rotation="-20" android:pivotX="170" android:pivotY="144"><path android:pathData="M151,144a19,14 0 1,0 38,0a19,14 0 1,0 -38,0" android:fillColor="#FFFFFF" /></group>
+        <path android:pathData="M112,164V82M186,138V56" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" />
+        <path android:pathData="M112,82L186,56V76L112,102Z" android:fillColor="#46C2F5" />
+        <path android:pathData="M190,196a14,14 0 1,0 28,0a14,14 0 1,0 -28,0" android:fillColor="#46C2F5" />
+    </group>
+</vector>
