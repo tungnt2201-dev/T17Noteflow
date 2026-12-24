@@ -5,10 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Configuration;
-import android.graphics.Canvas;
 import android.graphics.Insets;
-import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -50,6 +47,8 @@ public class MainActivity extends Activity {
     private static final String HOST = "noteflow.local"; // never looked up: every request is answered from the assets
     private static final int OPEN = 1, SAVE = 2;
 
+    private static long lastGone = -30_001;
+
     private WebView web;
     private Frame frame;
     private ValueCallback<Uri[]> picked;
@@ -57,12 +56,9 @@ public class MainActivity extends Activity {
 
     /** Keeps the page clear of the status bar, navigation bar, camera cut-out and keyboard, and paints the strips behind them. */
     private static class Frame extends FrameLayout {
-        private final Paint top = new Paint(), bottom = new Paint();
-
         Frame(Context c) {
             super(c);
-            setWillNotDraw(false);
-            top.setColor(c.getColor(R.color.navy));
+            setBackgroundColor(c.getColor(R.color.navy)); // the system's white icons and buttons stay readable on it, day and night
             setOnApplyWindowInsetsListener((v, in) -> {
                 if (Build.VERSION.SDK_INT >= 30) {
                     Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -72,13 +68,6 @@ public class MainActivity extends Activity {
                 setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
                 return in.consumeSystemWindowInsets();
             });
-        }
-
-        void colours(boolean dark) { bottom.setColor(dark ? 0xFF111C40 : 0xFFFFFFFF); invalidate(); }
-
-        @Override protected void onDraw(Canvas c) {
-            c.drawRect(0, 0, getWidth(), getPaddingTop(), top);
-            c.drawRect(0, getPaddingTop(), getWidth(), getHeight(), bottom);
         }
     }
 
@@ -96,7 +85,6 @@ public class MainActivity extends Activity {
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(p);
         }
-        colours(getResources().getConfiguration());
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -122,22 +110,6 @@ public class MainActivity extends Activity {
         });
         web.loadUrl("https://" + HOST + "/index.html");
     }
-
-    private void colours(Configuration c) {
-        boolean dark = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        frame.colours(dark);
-        // white status bar icons on navy; navigation bar icons follow the theme
-        View d = getWindow().getDecorView();
-        if (Build.VERSION.SDK_INT >= 30) {
-            int nav = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, status = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-            d.post(() -> { if (d.getWindowInsetsController() != null) d.getWindowInsetsController().setSystemBarsAppearance(dark ? 0 : nav, nav | status); });
-        } else if (Build.VERSION.SDK_INT >= 26) {
-            int f = d.getSystemUiVisibility() & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            d.setSystemUiVisibility(dark ? f & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : f | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        } else getWindow().setNavigationBarColor(0xFF16265A); // Android 7 always has white buttons
-    }
-
-    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); colours(c); }
 
     @Override protected void onPause() {
         js("window.NFMobile && NFMobile.background()");
@@ -272,6 +244,11 @@ public class MainActivity extends Activity {
 
         // the web engine can be killed in the background when memory is low: start the page again, the song is saved as it is typed
         @android.annotation.TargetApi(26)
-        @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { recreate(); return true; }
+        @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now - lastGone > 30_000) recreate(); else finish(); // do not restart for ever if it keeps failing
+            lastGone = now;
+            return true;
+        }
     }
 }
