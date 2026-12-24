@@ -1,0 +1,129 @@
+/* Touch layout, used with mobile.js. Colours are written out for both themes because
+   light-dark() is missing from the web engine of older Android versions. */
+:root.mobile{--ink:#10204a;--bg:#e9f0fb;--panel:#fff;--line:#c6d6f0;--muted:#526590;--hot:#2f7be0;--soft:#f1f6fe;--key:#fff;--keybed:#dde7f7;color-scheme:light;-webkit-text-size-adjust:100%}
+@media(prefers-color-scheme:dark){:root.mobile{--ink:#e8eeff;--bg:#0b1330;--panel:#111c40;--line:#2a3a70;--muted:#a3b5e2;--hot:#5a9bf2;--soft:#18265a;--key:#22336e;--keybed:#0b1330;color-scheme:dark}
+  .mobile .seg button.on{background:var(--hot)}
+  .mobile .msg.err{background:#4a1526;color:#ffc2d6}.mobile .msg.warn{background:#3e3410;color:#ffe9a6}}
+.mobile body{overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;font-family:Roboto,Inter,system-ui,sans-serif}
+.mobile .app>header,.mobile #ribbon,.mobile #transport,.mobile .app>footer,.mobile .tabs,.mobile .split,.mobile .zoom,.mobile #tab-edit>.row,.mobile #tab-how{display:none}
+.mobile button{touch-action:manipulation}
+.mobile .m-i{width:24px;height:24px;display:block;flex:none}
+.mobile [hidden]{display:none!important}
+
+/* frame: bar, score, player. A phone lying down gets both bars in one row to leave the height to the score */
+.mobile .app{height:100%;min-height:0;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "main" "player"}
+.m-top{grid-area:top;display:flex;align-items:center;gap:2px;padding:4px 6px;background:#16265a;color:#e9efff}
+.mobile .app>main{grid-area:main;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0}
+.m-player{grid-area:player;display:flex;align-items:center;gap:6px;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line)}
+.m-ib{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:none;color:inherit;display:grid;place-items:center}
+.m-ib:active,.m-item:active,.m-song button:active{background:rgba(110,150,220,.25)}
+.m-ib:disabled{opacity:.35}
+.m-title{flex:1;min-width:0;border:0;background:none;color:inherit;text-align:left;padding:4px 6px;line-height:1.25}
+.m-title b,.m-title small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-title b{font-size:16px;font-weight:600}.m-title small{font-size:12px;color:#b4c4ee}
+.m-edit{width:auto;display:flex;align-items:center;gap:6px;padding:0 12px 0 10px;background:#2b4596;font-weight:600;font-size:14px}
+.m-edit .m-i{width:20px;height:20px}
+.m-editing .m-edit{background:#46c2f5;color:#10204a}
+.m-play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--hot);color:#fff;display:grid;place-items:center}
+.m-play .m-i{width:28px;height:28px}
+.m-pos{flex:1;min-width:0;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.m-pos span{flex:none;white-space:nowrap;min-width:58px}
+.m-pos input{flex:1;min-width:0;height:36px;margin:0;appearance:none;-webkit-appearance:none;background:none}
+.m-pos input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hot) var(--p,0%),var(--line) var(--p,0%))}
+.m-pos input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--hot);margin-top:-7px}
+.m-chip{flex:none;height:40px;min-width:58px;padding:0 10px;border-radius:20px;border:1px solid var(--line);background:none;font-weight:600;font-size:14px}
+.m-tog.on{background:var(--hot);color:#fff}
+@media(max-width:430px){.m-player{gap:2px;padding:6px}.m-pos{flex-direction:column;gap:0;align-items:stretch}.m-pos span{text-align:center;order:-1;line-height:1.2}.m-pos input{height:28px;flex:none;width:100%}.m-chip{min-width:52px;padding:0 6px}}
+@media(max-width:380px){.m-edit span{display:none}.m-edit{padding:0 11px}}
+@media(orientation:landscape) and (max-height:520px){
+  .mobile .app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(300px,52%);grid-template-areas:"top player" "main main"}
+  .m-player{background:#16265a;color:#e9efff;border:0;padding:4px 8px}
+  .m-player .m-play{width:44px;height:44px}.m-player .m-pos{color:#b4c4ee}
+  .m-player .m-chip{border-color:#4a63b0}
+}
+
+/* undo belongs to editing: outside it the title gets the room */
+.mobile:not(.m-editing) #mUndo,.mobile:not(.m-editing) #mRedo{display:none}
+
+/* score */
+.mobile .deskwrap{min-width:0;overflow:hidden}
+.mobile .desk{min-height:0;padding:6px 6px 35vh;scrollbar-gutter:auto;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
+.mobile .pages{gap:12px}
+.mobile .page{box-shadow:0 1px 3px rgba(16,32,74,.2);border-radius:4px}
+.mobile .page g.measure.hov g.staff>path{stroke:inherit}
+.m-head{border-radius:6px;background:rgba(47,123,224,.13);box-shadow:inset 3px 0 0 #2f7be0}
+.m-follow{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:44px;padding:0 18px 0 14px;border:0;border-radius:22px;background:#16265a;color:#fff;font-weight:600;font-size:14px;box-shadow:0 6px 20px rgba(10,20,50,.35);z-index:6;white-space:nowrap}
+.m-follow .m-i{width:20px;height:20px}
+.mobile .countdown{padding:6px 14px}
+
+/* editor: below the score, or beside it when there is width */
+.mobile .side{display:none;border:0}
+.m-editing .side{display:flex}
+.m-editing .app>main{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+.m-editing .side{grid-row:2;border-top:1px solid var(--line)}
+.m-editing .deskwrap{grid-row:1}
+.mobile .side .pane{padding:8px 8px 0;gap:6px;overflow:hidden}
+.mobile #tab-edit textarea{flex:1 1 auto;min-height:56px;height:104px;border-radius:8px;padding:8px 10px;font:16px/1.5 "Roboto Mono","Droid Sans Mono",monospace}
+.mobile #status{padding:4px 10px;max-height:3.4em;overflow:auto;font-size:12.5px;flex:none}
+.m-lettersoff{align-self:flex-start;height:44px}
+.m-pad{margin:0 -8px;padding:6px;background:var(--keybed);display:grid;gap:6px;flex:none;-webkit-user-select:none;user-select:none}
+.m-strip{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;align-items:center}
+.m-strip::-webkit-scrollbar{display:none}
+.m-strip i{flex:none;width:1px;height:26px;background:var(--line);margin:0 2px}
+.m-pad button{border:0;border-radius:8px;background:var(--key);color:var(--ink);height:44px;box-shadow:0 1px 1px rgba(16,32,74,.25);font-size:15px;display:grid;place-items:center}
+.m-pad button:active{background:#a9cbf7}
+.m-pad button.on{background:var(--hot);color:#fff}
+#kDur button{flex:1 0 32px}
+.m-symrow{display:flex;align-items:center;gap:5px}.m-symrow>button{flex:0 0 40px}.m-symrow output{flex:0 0 14px;text-align:center;font-weight:700}.m-symrow .m-strip{flex:1;min-width:0}
+.m-ghost{position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word}
+#kSym button{flex:0 0 auto;min-width:44px;padding:0 12px}
+.m-np{width:20px;height:28px}
+.m-notes{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.m-notes button{height:52px;padding:0}
+.m-notes b,.m-notes small{display:block;line-height:1.15;text-align:center}.m-notes b{font-size:18px}.m-notes small{font-size:11px;opacity:.75}
+.m-notes button{align-content:center}
+@media(orientation:landscape),(min-width:840px){
+  .m-editing .app>main{grid-template:minmax(0,1fr)/minmax(300px,44%) minmax(0,1fr)}
+  .m-editing .side{grid-row:1;grid-column:1;border-top:0;border-right:1px solid var(--line)}
+  .m-editing .deskwrap{grid-row:1;grid-column:2}
+  .m-editing .desk{padding-bottom:20vh}
+}
+@media(orientation:landscape) and (max-height:520px){.m-pad button{height:38px}.m-notes button{height:44px}.mobile #status{max-height:1.9em}.m-pad{gap:5px;padding:5px}}
+@media(min-width:600px) and (min-height:600px){.mobile #tab-edit textarea{height:150px}.m-notes button{height:58px}}
+
+/* sheets: from below in portrait, from the right in landscape and on tablets */
+.m-scrim{position:fixed;inset:0;background:rgba(10,20,50,.45);z-index:40}
+.m-sheet{position:fixed;z-index:41;left:0;right:0;bottom:0;max-height:86%;display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border-radius:18px 18px 0 0;transform:translateY(102%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s}
+.m-sheet.on{transform:none;visibility:visible;transition:transform .22s ease-out}
+.m-sheet>header{all:unset;display:flex;align-items:center;padding:8px 8px 4px 20px}
+.m-sheet h2{flex:1;margin:0;font-size:18px;font-weight:600}
+.m-body{overflow:auto;overscroll-behavior:contain;padding:0 20px 20px}
+@media(orientation:landscape),(min-width:700px){.m-sheet{left:auto;top:0;width:min(430px,70%);max-height:none;border-radius:18px 0 0 18px;transform:translateX(102%)}}
+.m-group{display:grid;gap:4px;padding-bottom:12px}
+.mobile .m-sheet h3{font:600 14px Roboto,system-ui,sans-serif;color:var(--hot);margin:12px 0 4px}
+.m-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:52px;font-size:15px}
+.m-row select,.m-row input:not([type=checkbox]),.m-group>.m-row>input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 10px;font-size:16px;color:var(--ink)}
+.m-row input[type=number]{width:68px}
+.m-row select{max-width:100%}
+label.m-row{display:grid;grid-template-columns:104px minmax(0,1fr)}label.m-row input,label.m-row select{width:100%!important}
+.m-row .seg{flex:1 1 100%;border-radius:10px}.m-row .seg button{flex:1;min-height:44px;padding:4px 6px;font-size:14px}
+.m-row .tb{min-width:44px;min-height:44px;border:1px solid var(--line);background:none;border-radius:10px}
+.m-row input[type=checkbox]{width:24px!important;height:24px!important}
+.m-step{margin-left:auto;display:flex;align-items:center;gap:6px}.m-step button{width:56px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:600}.m-step output{min-width:56px;text-align:center}
+.m-item{display:flex;align-items:center;gap:16px;width:100%;min-height:60px;border:0;background:none;text-align:left;border-radius:12px;padding:6px 4px;font-size:16px;color:var(--ink)}
+.m-item .m-i{color:var(--hot)}.m-item small,.m-fmt small{display:block;font-size:13px;color:var(--muted)}
+.m-sheet #ver{display:block;margin-top:12px;font-size:13px;color:var(--muted)}
+.m-sheet #ver.stale{color:#c0184f;font-weight:600}
+.m-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:6px 0}
+.m-acts button{display:grid;justify-items:center;gap:4px;padding:10px 2px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:13px;color:var(--ink)}.m-acts .m-i{color:var(--hot)}
+.m-song{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.m-song button{min-height:52px;border:0;background:none;color:var(--hot);padding:6px 10px;font-size:14px}
+.m-song button:first-child{flex:1;min-width:0;text-align:left;color:var(--ink);padding-left:4px}
+.m-song b,.m-song small{display:block;overflow:hidden;text-overflow:ellipsis}.m-song b{font-weight:500;font-size:15px}.m-song small{color:var(--muted);font-size:12px}
+.m-song.on b{color:var(--hot);font-weight:600}
+.m-fmt{display:flex;align-items:center;gap:8px;min-height:60px;border-bottom:1px solid var(--line)}.m-fmt span{flex:1}.m-fmt b{font-weight:500}
+.m-fmt button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-weight:500;font-size:14px}
+.m-sheet .pane{padding:0;overflow:visible}
+.mobile .ctx{border-radius:14px}.mobile .ctx button{min-height:48px;font-size:15px}
+.mobile .dlg{align-items:start;padding-top:12vh}.mobile .dlgbox input{height:48px;font-size:16px}.mobile .dlgbox .row button{min-height:46px;padding:0 18px;font-size:15px}
+.mobile .toast{bottom:auto;top:64px;width:max-content;text-align:center}

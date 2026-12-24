@@ -2,7 +2,11 @@
 {
   const $ = id => document.getElementById(id);
   const Core = window.NoteFlowCore;
-  const APP_VERSION = "1.7.0";
+  // touch build (Android, or ?mobile in a browser): mobile.js lays the same controls out for a small screen
+  // and sets window.NFMobile, whose hooks are called from here
+  const MOBILE = document.documentElement.classList.contains("mobile");
+  const M = () => window.NFMobile || {};
+  const APP_VERSION = "1.8.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -65,6 +69,7 @@ Time=6/8
     mode: "bars", n: 4, paper: "a4", staff: "42", font: "Leipzig", autoBeam: true, bpm: 80, zoom: 0, labels: [],
     labelPct: 100, titlePt: 9, // text sizes: labels under notes (% of default, follows the staff size) and song title (pt on paper)
     gap: "7", fit: "fixed", fitMin: 60, fitMax: 120, sound: "saxC", prog: "off", speed: 1, loop: 0, loopN: 2, range: null, libId: null,
+    view: "screen", noteScale: 1, // touch build only: reflow to the screen or show paper pages, and size of the reflowed notes
     loopGap: 0, sideW: 400, srcFont: "", srcSize: 14 // rest before each repeat (seconds), left panel width (px), editor font
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem("nf-studio") || "{}")); } catch (e) {}
@@ -78,7 +83,7 @@ Time=6/8
     if (NL) { clearTimeout(persistT); persistT = setTimeout(() => Neutralino.storage.setData("state", JSON.stringify(S)).catch(() => {}), 600); }
   };
 
-  let tk = null, score = null, xml = "", svgs = [], measureEls = [], breaks = [], scoreInstr = null;
+  let tk = null, score = null, xml = "", mei = "", svgs = [], measureEls = [], breaks = [], scoreInstr = null;
 
   // ---------- small UI helpers ----------
   const toastEl = $("toast"); let toastT;
@@ -314,27 +319,50 @@ Time=6/8
       score = Core.parse(src.value, { autoBeam: S.autoBeam });
     } catch (e) { setStatus("err", "<b>Lỗi cú pháp:</b> " + esc(e.message)); return; }
     if (!score.tempo) score.tempo = S.bpm;
-    if (!score.measures.length) { $("pages").innerHTML = '<div class="loading">Chưa có nốt nào. Gõ thử: <code>| C4 D4 E4 F4 |</code></div>'; setStatus("", "Trống"); return; }
+    if (!score.measures.length) { $("pages").innerHTML = '<div class="loading">Chưa có nốt nào. Gõ thử: <code>| C4 D4 E4 F4 |</code></div>'; setStatus("", "Trống"); measureEls = []; if (MOBILE) $("pages").innerHTML = '<div class="loading">Chưa có nốt nào. Bấm Soạn rồi chạm các phím nốt nhạc.</div>'; M().rendered?.(); return; }
     breaks = Core.computeBreaks(score, S.mode, S.n);
     xml = Core.toMusicXML(score, { breaks, labels: S.labels || [], titleSize: S.titlePt });
-    scoreInstr = score.instr || null;
-    const [pw, ph] = PAPER[S.paper];
-    const optsFor = pct => ({
-      pageWidth: pw, pageHeight: ph, scale: 100, unit: 9 * pct / 100,
-      pageMarginTop: 120, pageMarginBottom: 120, pageMarginLeft: 140, pageMarginRight: 140,
-      breaks: S.mode === "auto" ? "auto" : "smart", breaksSmartSb: 0, adjustPageHeight: false, svgViewBox: true,
+    scoreInstr = score.instr || null; mei = "";
+    if (!layout()) return;
+
+    const n = tk.getPageCount();
+    $("fKey").textContent = score.key.label; $("fTime").textContent = `${score.time.beats}/${score.time.unit}`;
+    $("fBars").textContent = score.measures.length; $("fPages").textContent = n;
+    const notes = [];
+    if (score.measures[0].pickup) notes.push("Ô đầu thiếu phách nên được khắc là nhịp lấy đà.");
+    if (score.warnings.length) setStatus("warn", `<b>Đã khắc, có ${score.warnings.length} lưu ý nhạc lý:</b><ul>${score.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>${notes.map(esc).join(" ")}`);
+    else setStatus("", `Hợp lệ · ${score.measures.length} ô nhịp${screenView() ? "" : ` · ${n} trang`}. ${notes.map(esc).join(" ")}`);
+    M().rendered?.();
+  }
+
+  // Touch build: the score is reflowed to the width of the screen instead of shrinking an A4 page.
+  // Paper pages stay available as a view, and are always what gets exported and printed.
+  const screenView = () => MOBILE && S.view !== "page";
+  const PX = 820 / 2100; // screen px per page unit at zoom 1
+  const deskPad = () => MOBILE ? 12 : 40;
+  const SCREEN_MAX_H = 60000;
+  const screenSize = () => [Math.round(Math.max(200, $("desk").clientWidth - deskPad()) / PX / S.noteScale), SCREEN_MAX_H];
+
+  // engrave the current score for paper or for the screen and return one SVG per page
+  function engraveScore(screen) {
+    const paper = PAPER[S.paper], [pw, ph] = screen ? screenSize() : paper;
+    const optsFor = (pct, screen) => ({
+      pageWidth: screen ? pw : paper[0], pageHeight: screen ? ph : paper[1], scale: 100, unit: 9 * pct / 100,
+      pageMarginTop: screen ? 50 : 120, pageMarginBottom: screen ? 50 : 120, pageMarginLeft: screen ? 30 : 140, pageMarginRight: screen ? 30 : 140,
+      // the line breaks chosen for paper only make sense on a screen about as wide as the paper
+      breaks: S.mode === "auto" || (screen && pw < 1600) ? "auto" : "smart", breaksSmartSb: 0, adjustPageHeight: !!screen, svgViewBox: true,
       footer: "none", header: "auto", font: S.font, fontTextLiberation: true,
       spacingSystem: +S.gap || 7, spacingLinear: 0.25, spacingNonLinear: 0.6, minLastJustification: 0.6,
       justifyVertically: false, mnumInterval: 0, svgHtml5: true, lyricSize: TEXT_SIZE * S.labelPct / 100, lyricTopMinMargin: Math.min(8, 3 * Math.max(1, S.labelPct / 100))
     });
     const countSys = () => { let c = 0; for (let p = 1; p <= tk.getPageCount(); p++) c += new DOMParser().parseFromString(tk.renderToSVG(p), "image/svg+xml").querySelectorAll("g.system").length; return c; };
     let lastPct = null;
-    const titlePt = score.meta.title ? fitTitle(score.meta.title, S.titlePt, pw - 280) : S.titlePt;
+    const titlePt = score.meta.title ? fitTitle(score.meta.title, S.titlePt, pw - (screen ? 60 : 280)) : S.titlePt;
     $("titleUsed").textContent = titlePt < S.titlePt ? `→ tên dài, đang dùng ${Math.floor(titlePt)}` : "";
-    tk.setOptions(optsFor(100));
-    const mei = tk.loadData(xml) ? tk.getMEI() : "";
+    // the MEI is kept until the text changes, so note ids survive a change of layout (rotating the device while playing)
+    if (!mei) { tk.setOptions(optsFor(100)); mei = tk.loadData(xml) ? tk.getMEI() : ""; }
     const engrave = pct => {
-      lastPct = pct; tk.setOptions(optsFor(pct));
+      lastPct = pct; tk.setOptions(optsFor(pct, screen));
       if (!mei) return tk.loadData(xml);
       const pt = TEXT_SIZE * 9 * pct / 100 / PT, sized = setHeaderSizes(mei, titlePt, pt);
       return tk.loadData(S.labelPct === 100 ? sized : keepTextSize(sized, pt));
@@ -347,7 +375,8 @@ Time=6/8
       return { pct: lo, fits: true };
     };
     let pct = { 35: 100 * 7.5 / 9, 42: 100, 50: 100 * 10.5 / 9, 60: 100 * 12 / 9 }[S.staff] || 100, fitNote = "";
-    if (S.fit === "page" || (S.fit === "width" && S.mode !== "auto")) {
+    if (screen) pct = 100;
+    else if (S.fit === "page" || (S.fit === "width" && S.mode !== "auto")) {
       const lo = Math.min(S.fitMin, S.fitMax), hi = Math.max(S.fitMin, S.fitMax);
       let r;
       if (S.fit === "page") {
@@ -362,26 +391,29 @@ Time=6/8
     } else if (S.fit === "width") fitNote = "chế độ Tự động đã tự vừa chiều rộng";
     $("fitUsed").textContent = fitNote ? "→ " + fitNote : "";
     if (lastPct !== pct || true) engrave(pct);
-    const ok = true;
-    if (!tk.getPageCount()) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return; }
-    const n = tk.getPageCount();
-    svgs = [];
-    for (let p = 1; p <= n; p++) svgs.push(tk.renderToSVG(p));
-    if (S.labelPct !== 100) svgs = svgs.map(s => keepNumberSize(s, S.labelPct / 100));
-    try { svgs = decorateJazz(svgs); } catch (e) { console.warn("jazz marks", e); }
+    let list = [];
+    for (let p = 1; p <= tk.getPageCount(); p++) list.push(tk.renderToSVG(p));
+    if (S.labelPct !== 100) list = list.map(s => keepNumberSize(s, S.labelPct / 100));
+    try { list = decorateJazz(list); } catch (e) { console.warn("jazz marks", e); }
+    return list;
+  }
+  // pages on paper, whatever is on screen
+  const paperSvgs = () => screenView() ? engraveScore(false) : svgs;
+
+  // put the engraved score on the desk; playback, if any, carries on
+  function layout() {
+    svgs = engraveScore(screenView());
+    const n = svgs.length;
+    if (!n) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return false; }
     const box = $("pages");
     if (fitWidth) zoomToFit(); // the paper size may have changed
     box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${pageWidth()}">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
     measureEls = [...box.querySelectorAll("g.measure")];
     measureEls.forEach((g, i) => { g.dataset.i = i; g.classList.toggle("brk", !!breaks[i]); });
     clampRange(); drawRange();
-
-    $("fKey").textContent = score.key.label; $("fTime").textContent = `${score.time.beats}/${score.time.unit}`;
-    $("fBars").textContent = score.measures.length; $("fPages").textContent = n;
-    const notes = [];
-    if (score.measures[0].pickup) notes.push("Ô đầu thiếu phách nên được khắc là nhịp lấy đà.");
-    if (score.warnings.length) setStatus("warn", `<b>Đã khắc, có ${score.warnings.length} lưu ý nhạc lý:</b><ul>${score.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>${notes.map(esc).join(" ")}`);
-    else setStatus("", `Hợp lệ · ${score.measures.length} ô nhịp · ${n} trang. ${notes.map(esc).join(" ")}`);
+    if (playing) { buildProg(); lit.forEach(id => byId(id)?.classList.add("playing")); }
+    M().laidOut?.();
+    return true;
   }
 
   // scoop / fall / doit: the engraver reads them but draws nothing, so draw the small curves ourselves (also in exports)
@@ -432,7 +464,10 @@ Time=6/8
   $("pages").addEventListener("mouseleave", () => { hov?.classList.remove("hov"); hov = null; });
   $("pages").addEventListener("click", e => {
     const g = e.target.closest("g.measure") || measureAt(e.clientX, e.clientY); if (!g || !score) return;
-    const i = +g.dataset.i, m = score.measures[i];
+    if (MOBILE) M().tapBar?.(+g.dataset.i); else toggleBreak(+g.dataset.i);
+  });
+  function toggleBreak(i) {
+    const m = score.measures[i];
     if (S.mode === "auto") { S.mode = "manual"; syncMode(); toast("Đã chuyển sang chế độ xuống dòng theo //"); }
     if (i === score.measures.length - 1) { toast("Đây là ô nhịp cuối bài"); return; }
     if (m.srcEnd == null) { toast("Ô này do app tự chia từ một ô thừa phách. Thêm | vào nguồn để đặt điểm xuống dòng."); return; }
@@ -440,11 +475,11 @@ Time=6/8
     if (mm) { editText(t.slice(0, m.srcEnd) + after.slice(mm[0].length)); toast(`Bỏ xuống dòng sau ô nhịp ${i + 1}`); }
     else if (breaks[i] && !m.breakAfter) { toast(`Ô ${i + 1} đang xuống dòng do chế độ "${S.mode === "bars" ? "số ô nhịp" : "số nốt"}". Chọn "Theo //" để tự đặt từng chỗ.`); return; }
     else { editText(t.slice(0, m.srcEnd) + " //" + after); toast(`Xuống dòng sau ô nhịp ${i + 1}`); }
-  });
+  }
 
   // ---------- zoom ----------
   const ZOOM_MIN = 0.25, ZOOM_MAX = 4;
-  const pageWidth = () => Math.round(PAPER[S.paper][0] / 2100 * 820 * S.zoom) + "px";
+  const pageWidth = () => screenView() ? Math.max(200, $("desk").clientWidth - deskPad()) + "px" : Math.round(PAPER[S.paper][0] * PX * S.zoom) + "px";
   let fitWidth = true; // keep the page as wide as the desk until a zoom is chosen
   function applyZoom() {
     $("zVal").textContent = Math.round(S.zoom * 100) + "%";
@@ -462,11 +497,16 @@ Time=6/8
     const r = page.getBoundingClientRect(), k = r.width / r0.width;
     desk.scrollBy({ left: r.left + (x - r0.left) * k - x, top: r.top + (y - r0.top) * k - y, behavior: "instant" });
   }
-  function zoomToFit() { fitWidth = true; S.zoom = Math.max(ZOOM_MIN, ($("desk").clientWidth - 40) / (PAPER[S.paper][0] / 2100 * 820)); applyZoom(); }
+  function zoomToFit() { fitWidth = true; S.zoom = Math.max(ZOOM_MIN, ($("desk").clientWidth - deskPad()) / (PAPER[S.paper][0] * PX)); applyZoom(); }
   $("zIn").onclick = () => zoomTo(Math.round(S.zoom * 10 + 1) / 10);
   $("zOut").onclick = () => zoomTo(Math.round(S.zoom * 10 - 1) / 10);
   $("zFit").onclick = zoomToFit;
-  new ResizeObserver(() => { if (fitWidth) zoomToFit(); }).observe($("desk"));
+  let deskW = 0, reflowT;
+  new ResizeObserver(() => {
+    if (fitWidth) zoomToFit();
+    const w = $("desk").clientWidth;
+    if (screenView() && w !== deskW) { deskW = w; clearTimeout(reflowT); reflowT = setTimeout(() => { if (tk && score && score.measures.length) layout(); }, 120); }
+  }).observe($("desk"));
   // Ctrl + wheel (or a trackpad pinch) anywhere zooms the score only, never the whole window
   let wheel = null;
   document.addEventListener("wheel", e => {
@@ -574,7 +614,7 @@ Time=6/8
     };
     mk(S.range.from, "s"); mk(S.range.to, "e");
   }
-  function setRange(from, to) { S.range = from == null ? null : { from, to }; clampRange(); drawRange(); persist(); }
+  function setRange(from, to) { S.range = from == null ? null : { from, to }; clampRange(); drawRange(); persist(); M().rangeChanged?.(); }
   $("rFrom").onchange = () => { const f = $("rFrom").value === "" ? null : barIdx(+$("rFrom").value), t = $("rTo").value === "" ? null : barIdx(+$("rTo").value); const n = score.measures.length; setRange(f == null && t == null ? null : f ?? 0, t ?? n - 1); };
   $("rTo").onchange = $("rFrom").onchange;
   $("rClear").onclick = () => setRange(null);
@@ -584,11 +624,11 @@ Time=6/8
   $("pages").addEventListener("contextmenu", e => {
     const g = e.target.closest("g.measure") || measureAt(e.clientX, e.clientY); if (!g || !score) return;
     e.preventDefault(); const i = +g.dataset.i, n = score.measures.length, cur = S.range || { from: 0, to: n - 1 };
-    ctx.innerHTML = `<div class="t">Ô nhịp ${barNo(i)}</div><button data-a="s">▶ Bắt đầu phát từ ô nhịp ${barNo(i)}</button><button data-a="e">■ Kết thúc phát ở ô nhịp ${barNo(i)}</button><button data-a="c">✕ Phát cả bài</button>`;
-    ctx.hidden = false; ctx.style.left = Math.min(e.clientX, innerWidth - 280) + "px"; ctx.style.top = Math.min(e.clientY, innerHeight - 160) + "px";
+    ctx.innerHTML = `<div class="t">Ô nhịp ${barNo(i)}</div><button data-a="s">▶ Bắt đầu phát từ ô nhịp ${barNo(i)}</button><button data-a="e">■ Kết thúc phát ở ô nhịp ${barNo(i)}</button><button data-a="c">✕ Phát cả bài</button>${MOBILE ? '<button data-a="b">↵ Xuống dòng / bỏ xuống dòng sau ô này</button><button data-a="t">✎ Sửa ô nhịp này</button>' : ""}`;
+    ctx.hidden = false; ctx.style.left = Math.min(e.clientX, innerWidth - 280) + "px"; ctx.style.top = Math.max(4, Math.min(e.clientY, innerHeight - ctx.offsetHeight - 8)) + "px";
     ctx.onclick = ev => {
       const a = ev.target.dataset.a; if (!a) return; hideCtx();
-      if (a === "s") setRange(i, Math.max(i, cur.to)); else if (a === "e") setRange(Math.min(i, cur.from), i); else setRange(null);
+      if (a === "s") setRange(i, Math.max(i, cur.to)); else if (a === "e") setRange(Math.min(i, cur.from), i); else if (a === "b") toggleBreak(i); else if (a === "t") M().editBar?.(i); else setRange(null);
     };
   });
   document.addEventListener("click", hideCtx); document.addEventListener("keydown", e => { if (e.key === "Escape") hideCtx(); });
@@ -598,6 +638,7 @@ Time=6/8
     document.querySelectorAll("#loopSeg button").forEach(b => b.classList.toggle("on", (b.dataset.lp === "n" ? S.loop > 1 : +b.dataset.lp === S.loop)));
     document.querySelectorAll("#speedSeg button").forEach(b => b.classList.toggle("on", +b.dataset.sp === S.speed));
     document.querySelectorAll("#progSeg button").forEach(b => b.classList.toggle("on", b.dataset.pg === S.prog));
+    M().syncTransport?.();
   }
   document.querySelectorAll("#loopSeg button").forEach(b => b.onclick = () => { S.loop = b.dataset.lp === "n" ? Math.max(2, S.loopN | 0) : +b.dataset.lp; syncTransport(); persist(); });
   $("loopN").onchange = e => { S.loopN = Math.min(99, Math.max(2, +e.target.value || 2)); e.target.value = S.loopN; if (S.loop > 1) S.loop = S.loopN; syncTransport(); persist(); };
@@ -662,42 +703,51 @@ Time=6/8
     }
     return tl;
   }
-  function scheduleLoop(base) {
+  // Sounds are handed to the audio engine up front on a computer, but a phone cannot hold the thousands of
+  // audio nodes of a whole song, so there they are created shortly before they are heard.
+  const AHEAD = MOBILE ? 1.5 : Infinity;
+  let voices = [];
+  function feedVoices(now) { while (voices.length && voices[0][0] < now + AHEAD) voice(...voices.shift()); }
+  function scheduleLoop(base, startAt = null) {
     const r = S.range || { from: 0, to: score.measures.length - 1 };
-    const seq = Core.playOrder(score.measures, r.from, r.to), sp = 1 / S.speed;
+    let seq = Core.playOrder(score.measures, r.from, r.to);
+    if (startAt != null) seq = seq.slice(Math.max(0, seq.indexOf(startAt))); // join the song at a bar, repeats still go back to their real start
+    const sp = 1 / S.speed;
     let acc = 0;
     queue.push({ t: base, type: "reset" });
     for (const i of seq) {
       const m = timeline[i]; if (!m) continue;
       for (const n of m.notes) {
         const ton = base + (acc + n.on - m.start) * sp, toff = base + (acc + Math.min(n.off, m.end) - m.start) * sp;
-        if (n.pitch > 0 && n.dur > 0) voice(ton, midiFreq(n.pitch), n.dur * sp);
-        queue.push({ t: ton, type: "on", id: n.id, toff, ton });
+        if (n.pitch > 0 && n.dur > 0) voices.push([ton, midiFreq(n.pitch), n.dur * sp]);
+        queue.push({ t: ton, type: "on", id: n.id, toff, ton, bar: i });
         queue.push({ t: toff, type: "off", id: n.id });
       }
       acc += m.end - m.start;
     }
-    queue.sort((a, b) => a.t - b.t);
+    queue.sort((a, b) => a.t - b.t); voices.sort((a, b) => a[0] - b[0]); feedVoices(ac.currentTime);
     return base + acc * sp;
   }
-  function play() {
+  function play(startAt = null) {
     if (!tk || !score) return;
     try { ensureAC(); ac.resume(); } catch (e) { toast("Trình duyệt không cho phát âm thanh"); return; }
-    timeline = buildTimeline(); queue = []; passes = 1; active = new Map();
+    timeline = buildTimeline(); queue = []; voices = []; passes = 1; active = new Map();
     const t0 = ac.currentTime + 0.15;
-    passEnd = scheduleLoop(t0); rest = { from: 0, to: 0, queued: false };
+    passEnd = scheduleLoop(t0, startAt); rest = { from: 0, to: 0, queued: false };
     buildProg();
     playing = true; setPlayBtn(true);
     const my = ++runId;
     const tick = () => {
       if (!playing || my !== runId) return;
-      const now = ac.currentTime;
+      const now = ac.currentTime; feedVoices(now);
       while (queue.length && queue[0].t <= now) {
         const ev = queue.shift();
         if (ev.type === "reset") resetMarks();
-        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); }
+        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); M().atBar?.(ev.bar); }
         else { byId(ev.id)?.classList.remove("playing"); lit.delete(ev.id); setFill(ev.id, 1); active.delete(ev.id); }
       }
+      // touch build: start moving to the next line a moment before it is played
+      if (MOBILE) { const nx = queue.find(q => q.type === "on"); if (nx && nx.t - now < .35) { const el = byId(nx.id); if (el) scrollIntoViewIfNeeded(el); } }
       active.forEach((ev, id) => setFill(id, (now - ev.ton) / Math.max(.001, ev.toff - ev.ton)));
       // rest = the pause before the next pass; that pass is queued half a second ahead so its sound starts on time
       const more = S.loop === -1 || passes < S.loop;
@@ -705,7 +755,7 @@ Time=6/8
       if (!rest.queued && more) {
         rest.from = passEnd; rest.to = passEnd + S.loopGap;
         if (now > rest.to - 0.5) { rest.to = Math.max(rest.to, now + .05); rest.queued = true; passes++; passEnd = scheduleLoop(rest.to); }
-      } else if (!rest.queued && !queue.length && now > passEnd) { stop(); return; }
+      } else if (!rest.queued && !queue.length && now > passEnd) { stop(); M().ended?.(); return; }
       showRest((rest.queued || more) && S.loopGap > 0 && now >= rest.from ? rest.to - now : 0);
       raf = requestAnimationFrame(tick);
     };
@@ -723,13 +773,14 @@ Time=6/8
     }
     el.hidden = !on;
   }
-  function setPlayBtn(on) { const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
+  function setPlayBtn(on) { M().playState?.(on); const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
   function scrollIntoViewIfNeeded(el) {
+    if (M().follow) return M().follow(el);
     const r = el.getBoundingClientRect(), d = $("desk").getBoundingClientRect();
     if (r.top < d.top + 40 || r.bottom > d.bottom - 40) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function stop() {
-    playing = false; runId++; cancelAnimationFrame(raf); setPlayBtn(false); showRest(0); queue = [];
+    playing = false; runId++; cancelAnimationFrame(raf); setPlayBtn(false); showRest(0); queue = []; voices = [];
     lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); clearProg(); active = new Map();
     if (ac) { ac.close(); ac = null; }
   }
@@ -752,6 +803,7 @@ Time=6/8
 
   const FILTERS = { pdf: "PDF", svg: "SVG", png: "Ảnh PNG", musicxml: "MusicXML", mid: "MIDI", zip: "ZIP", txt: "Văn bản NoteFlow" };
   async function saveFile(name, data) {
+    if (M().saveFile) return M().saveFile(name, data);
     if (NL) {
       const ext = name.split(".").pop().toLowerCase();
       try {
@@ -897,6 +949,7 @@ Time=6/8
     if (!tk || !svgs.length) return;
     const name = baseName();
     try {
+      const svgs = /^(svg|png|zip)$/.test(kind) ? paperSvgs() : null;
       if (kind === "svg") {
         if (svgs.length === 1) await saveFile(name + ".svg", svgs[0]);
         else await zipAndSave(name + "-svg.zip", Object.fromEntries(svgs.map((s, i) => [`${name}-trang-${i + 1}.svg`, s])));
@@ -972,7 +1025,7 @@ Time=6/8
     await loadScript("vendor/jspdf.umd.min.js");
     await loadScript("vendor/svg2pdf.umd.min.js");
     const fonts = await loadFonts();
-    const { jsPDF } = window.jspdf;
+    const svgs = paperSvgs(), { jsPDF } = window.jspdf;
     const [pw, ph] = PAPER[S.paper];
     const W = pw / 10, H = ph / 10; // mm
     const pdf = new jsPDF({ unit: "mm", format: [W, H], orientation: W > H ? "landscape" : "portrait", compress: true });
@@ -1041,6 +1094,12 @@ Time=6/8
     }
     render();
   }
+  if (MOBILE) window.NFApp = {
+    S, $, esc, toast, ask, persist, schedule, undo, redo, insertAtCursor, editText, openSong, play, stop, setRange, barNo, staffBox, doExport, buildPdf, baseName, zoomToFit, zoomTo, titleOf, syncTransport,
+    relayout() { if (tk && score && score.measures.length) layout(); },
+    get playing() { return playing; }, get score() { return score; }, get bars() { return measureEls; }, get lib() { return lib; }, get samples() { return Object.keys(SAMPLES); },
+    textChanged() { lastType = 0; record(false); textChanged(); }, markCaret
+  };
   boot().catch(e => { $("pages").innerHTML = `<div class="loading">Không khởi động được bộ khắc nhạc: ${esc(e.message)}</div>`; });
 
   window.claude?.hot?.snapshot?.(() => ({ text: src.value }));

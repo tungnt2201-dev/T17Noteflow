@@ -19,6 +19,8 @@ Time=4/4
 
 Get `NoteFlowStudio.exe` from the [Releases](../../releases) page. Double-click to run, nothing to install. It is unsigned, so Windows SmartScreen asks first: *More info → Run anyway*. Settings are kept in a `.storage` folder next to the exe.
 
+Android phone or tablet: open [`release/NoteFlowStudio.apk`](release/NoteFlowStudio.apk) on the device and allow the browser or file manager to install it. Android 7 or later.
+
 ## Syntax
 
 | Write | Means |
@@ -66,6 +68,8 @@ Line breaks: automatic, by `//` (click a bar in the score to toggle one), a fixe
 
 - Web: serve the `app/` folder with any static server (for example `npx serve app`) and open it.
 - Windows exe: `./scripts/build-exe.sh` (Linux or macOS, needs Node and curl) writes `dist/NoteFlowStudio.exe`, built with [Neutralinojs](https://neutralino.js.org) using the WebView2 that ships with Windows 11. Pushing a tag like `v1.0.0` builds it on GitHub Actions and attaches it to the release.
+
+- Android: `./scripts/build-apk.sh` (JDK 17+, Gradle 8.13+, Android SDK in `ANDROID_HOME`) writes `dist/NoteFlowStudio.apk`. `android/` is a small WebView shell around `app/`; `app/mobile.js` and `app/mobile.css` lay the same controls out for touch. Try the touch layout in a browser with `?mobile`. Updates must be signed with the same key as the installed version: set `NOTEFLOW_KEYSTORE` and `NOTEFLOW_KEYSTORE_PASSWORD`. The key is private and must never be committed.
 
 ## Third-party
 
