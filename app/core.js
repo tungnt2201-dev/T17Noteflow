@@ -217,12 +217,15 @@
       }
       if (!tok.t) { closeSlurs(slurClose); continue; }
       // `_` joins notes into a tuplet (bracket + number); `-` joins them under one beam
-      const isTuplet = /_(?=\d|[A-Ga-gRr])/.test(tok.t);
-      const parts = tok.t.split(isTuplet ? /[-_](?=\d|[A-Ga-gRr])/ : /-(?=\d|[A-Ga-gRr])/).filter(Boolean);
+      const isTuplet = /_(?=\(*(?:\d|[A-Ga-gRr]))/.test(tok.t);
+      const parts = tok.t.split(isTuplet ? /[-_](?=\(*(?:\d|[A-Ga-gRr]))/ : /-(?=\(*(?:\d|[A-Ga-gRr]))/).filter(Boolean);
       const gid = parts.length > 1 ? ++groupId : null;
       const n = parts.length, normal = TUPLET_NORMAL[n];
       if (isTuplet && !normal) throw new Error(`Nhóm "${tok.t}" có ${n} nốt, chỉ hỗ trợ nhóm 2 đến 9 nốt nối bằng _`);
-      parts.forEach((p, pi) => {
+      parts.forEach((part, pi) => {
+        // a slur may also begin or end inside the group: 0.5C5_(0.5D5_0.5E5 F5)
+        const [, open, p, close] = part.match(/^(\(*)(.*?)(\)*)$/);
+        pendingSlur += open.length;
         const ev = parseEvent(p);
         if (!(ev.dur > 0)) throw new Error(`Trường độ không hợp lệ: "${p}"`);
         ev.group = gid; ev.src = [tok.start, tok.end]; ev.raw = p;
@@ -241,6 +244,7 @@
         if (pendingDirs.length) { ev.dirsBefore = pendingDirs; pendingDirs = []; }
         lastEv = ev;
         cur.events.push(ev);
+        closeSlurs(close.length);
       });
       closeSlurs(slurClose);
     }

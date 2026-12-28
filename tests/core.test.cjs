@@ -43,3 +43,9 @@ test("R*n fills bars of the current time signature", () => {
   const s = Core.parse("Time=4/4\n| 4C4 | @time=3/4 | R*2 |");
   assert.deepEqual(s.measures.map(m => m.pieces[0].dur), [4, 3, 3]); assert.deepEqual(s.warnings, []);
 });
+
+test("a slur may begin or end inside a tuplet or a beamed group", () => {
+  const s = Core.parse("Time=4/4\n| 0.5C5_(0.5D5_0.5E5 F5) (0.5G5-0.5A5)-0.5B5 0.5C6 |"), p = s.measures[0].pieces;
+  assert.deepEqual(s.warnings, []);
+  assert.deepEqual(p.map(n => (n.slurStart || []).length - (n.slurStop || []).length), [0, 1, 0, -1, 1, -1, 0, 0]);
+});
