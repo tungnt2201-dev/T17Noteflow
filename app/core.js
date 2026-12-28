@@ -85,7 +85,7 @@
     if (s.endsWith("~")) { tie = true; s = s.slice(0, -1); }
     // articulation / ornament suffixes: B4. B4> B4^ B4= B4fer B4tr B4gl B4/ B4\ B4^/
     let art = null;
-    const sm = s.match(/(?<=[\dA-Za-z])((?:\^\/|\.|>|\^|=|fer|tr|gl|\/|\\)+)$/);
+    const at = s.match(/([\dA-Za-z])((?:\^\/|\.|>|\^|=|fer|tr|gl|\/|\\)+)$/), sm = at && { index: at.index + 1, 1: at[2] }; // no look-behind: old web engines do not know it
     if (sm && sm.index > 0 && !/^\d+(?:[.,]\d+)?$/.test(s.slice(0, sm.index)) || (sm && /[A-Ga-g](?:##|bb|#|b|x|n)?\d$/.test(s.slice(0, sm.index)))) {
       art = {};
       for (const k of sm[1].match(/\^\/|\.|>|\^|=|fer|tr|gl|\/|\\/g)) art[ART_KEYS[k]] = true;

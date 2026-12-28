@@ -5,11 +5,11 @@ def v = appVersion.tokenize(".")*.toInteger()
 
 android {
     namespace "vn.t17.noteflow"
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId "vn.t17.noteflow"
-        minSdk 24
-        targetSdk 35
+        minSdk 26
+        targetSdk 36
         versionCode v[0] * 10000 + v[1] * 100 + v[2]
         versionName appVersion
     }
@@ -38,7 +38,7 @@ android {
 def webAssets = tasks.register("webAssets", Sync) {
     from "../../app"
     into layout.buildDirectory.dir("web/www")
-    filesMatching("index.html") { filter { line -> line.contains("fonts.googleapis.com") ? "" : line } } // works offline
+    exclude "vendor/pdfjs/**" // Android draws PDF pages itself
 }
 android.sourceSets.main.assets.srcDir layout.buildDirectory.dir("web")
 tasks.named("preBuild") { dependsOn webAssets }

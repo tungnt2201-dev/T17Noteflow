@@ -12,13 +12,23 @@ import android.webkit.MimeTypeMap;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Lets the app the user picks in the share sheet read one exported file from the cache folder. */
+/** Lets the app the user picks in the share sheet read one exported file, and the camera app write one photo, both in the cache folder. */
 public class ShareProvider extends ContentProvider {
     static File dir(android.content.Context c) { return new File(c.getCacheDir(), "share"); }
 
+    static File photos(android.content.Context c) { return new File(c.getCacheDir(), "photo"); }
+
+    static Uri uri(android.content.Context c, File f) {
+        Uri.Builder b = new Uri.Builder().scheme("content").authority(c.getPackageName() + ".share");
+        if (photos(c).equals(f.getParentFile())) b.appendPath("photo");
+        return b.appendPath(f.getName()).build();
+    }
+
+    private static boolean isPhoto(Uri uri) { return uri.getPathSegments().size() == 2 && "photo".equals(uri.getPathSegments().get(0)); }
+
     private File file(Uri uri) {
         // the last path segment only, so a crafted address cannot leave the folder
-        return new File(dir(getContext()), new File(String.valueOf(uri.getLastPathSegment())).getName());
+        return new File(isPhoto(uri) ? photos(getContext()) : dir(getContext()), new File(String.valueOf(uri.getLastPathSegment())).getName());
     }
 
     @Override public boolean onCreate() { return true; }
@@ -30,8 +40,9 @@ public class ShareProvider extends ContentProvider {
     }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        if (!"r".equals(mode)) throw new FileNotFoundException("read only");
-        return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
+        if ("r".equals(mode)) return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
+        if (!isPhoto(uri)) throw new FileNotFoundException("read only");
+        return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.parseMode(mode));
     }
 
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {

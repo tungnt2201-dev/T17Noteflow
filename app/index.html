@@ -163,9 +163,9 @@ header .play.on{background:#e23a6b;border-color:#e23a6b}
 // touch layout: the Android app (which injects NFAndroid) or ?mobile in a browser
 if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
   document.documentElement.classList.add("mobile");
-  try { new Function("var a; a ||= 1; a?.b"); } catch (e) { // web engine older than 2020
-    window.onload = function () { document.body.innerHTML = '<p style="padding:24px;font-size:18px">Máy này đang dùng Android System WebView quá cũ. Hãy cập nhật "Android System WebView" và "Chrome" trong CH Play rồi mở lại NoteFlow.</p>'; };
-  }
+  if (!window.WebAssembly || !window.Promise) window.onload = function () { // older than Android 8 ever shipped
+    document.body.innerHTML = '<p style="padding:24px;font-size:18px">Máy này đang dùng Android System WebView quá cũ. Hãy cập nhật "Android System WebView" và "Chrome" trong CH Play rồi mở lại NoteFlow.</p>';
+  };
   document.write('<link rel="stylesheet" href="mobile.css?v=1.8.0">');
 }
 </script>
@@ -394,6 +394,7 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
   <div class="row"><button id="dlgNo">Hủy</button><button id="dlgOk" class="ok">OK</button></div></div></div>
 <div class="ctx" id="ctx" hidden></div>
 
+<script src="ui/compat.js?v=1.8.0"></script>
 <script src="core.js?v=1.8.0"></script>
 <script src="score/score-model.js?v=1.8.0"></script>
 <script src="score/score-validator.js?v=1.8.0"></script>

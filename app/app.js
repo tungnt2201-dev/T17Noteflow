@@ -404,7 +404,11 @@ Time=6/8
 
   // put the engraved score on the desk; playback, if any, carries on
   function layout() {
-    svgs = engraveScore(screenView());
+    try { svgs = engraveScore(screenView()); }
+    catch (e) {
+      if (!compat || !(e instanceof WebAssembly.RuntimeError)) throw e;
+      setStatus("err", "Bộ khắc nhạc không vẽ được bài này, đang khởi động lại."); mei = ""; newEngine().catch(() => {}); return false;
+    }
     const n = svgs.length;
     if (!n) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return false; }
     const box = $("pages");
@@ -1091,9 +1095,18 @@ Time=6/8
   }
 
   // ---------- boot: load Verovio with real progress ----------
+  /* Web engines before 2021 lack the WebAssembly exceptions Verovio is built with: they get a second copy made by scripts/verovio-compat.mjs. */
+  const oldEngine = () => !WebAssembly.validate(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 6, 64, 25, 11, 11));
+  let compat = false;
+  /* An internal error stops that copy for good, so a new one takes its place. */
+  async function newEngine() { tk = null; delete loaded["vendor/compat/verovio-toolkit.js"]; if (window.NFScan) window.NFScan.R.tk = null; await startEngine("vendor/compat/verovio-toolkit.js"); }
+  async function startEngine(url) {
+    await loadScript(url); await new Promise(res => { const m = window.verovio.module; if (m.calledRun) res(); else m.onRuntimeInitialized = res; });
+    tk = new window.verovio.toolkit();
+  }
   async function boot() {
-    const url = "vendor/verovio-toolkit-wasm.js";
-    try {
+    compat = oldEngine(); const url = compat ? "vendor/compat/verovio-toolkit.js" : "vendor/verovio-toolkit-wasm.js";
+    if (!compat) try {
       const r = await fetch(url);
       const total = +r.headers.get("Content-Length") || 7426207;
       const reader = r.body.getReader(); let got = 0;
@@ -1105,12 +1118,7 @@ Time=6/8
       }
     } catch (e) { /* fall through to script tag */ }
     $("loadTxt").textContent = "Đang khởi động…";
-    await loadScript(url);
-    await new Promise(res => {
-      const m = window.verovio.module;
-      if (m.calledRun) res(); else m.onRuntimeInitialized = res;
-    });
-    tk = new window.verovio.toolkit();
+    await startEngine(url);
     if (NL) {
       try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); syncLabels(); resetHistory(); } catch (e) {}
       try { const l = JSON.parse(await Neutralino.storage.getData("lib")); if (Array.isArray(l) && l.length >= lib.length) { lib = l; libRender(); } } catch (e) {}
