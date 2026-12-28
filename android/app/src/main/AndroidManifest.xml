@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permissions: the app is offline, only touches files the user picks, and lets the camera app of the device take photos. -->
+<!-- No system permissions: the app is offline, only touches files the user picks, and lets the camera app of the device take photos. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Grants nothing. Android's own Camera2 app crashes when the app that asks for a photo has no permission in its list. -->
+    <permission android:name="${applicationId}.NONE" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.NONE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application

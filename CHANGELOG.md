@@ -2,6 +2,22 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.0.0 (2026-12-28)
+**Scan to Score**: from a picture of printed music to a song you can edit, hear and practise. Offline on Windows and Android.
+- New areas: Thư viện, Soạn, Scan, Luyện tập, Cài đặt. The editor and all its functions are as before. Library, Scan and Practice also in English.
+- Input: camera, JPG / PNG / WEBP (several at once), PDF (choose pages), MusicXML and MXL. Pages can be reordered, turned, cropped, replaced, straightened by four corners and read again one by one. The original picture is never changed.
+- "T17 Classic OMR", a built-in reader for one line of music in treble clef. Doubtful notes are marked, nothing is invented to fill a bar.
+- Large photos (48 megapixels) are opened with much less memory.
+- Optional reader, installed from a `.t17model` file in Settings, clearly better on photos. Its SHA-256 is checked before use.
+- Review: picture, symbols and score side by side, linked, with the list of places to check. Corrections are kept when a page is read again.
+- The app asks whether the source is written for alto sax or in concert pitch, so nothing is transposed twice.
+- Practice: count-in, metronome, speed, loop, large score, fingering of the current note, settings remembered per song.
+- Export adds MXL and the project file `.t17score` (pictures, notes and corrections).
+- Android 8 or later (was 7), targets API 36, no system permission asked for. Works with WebViews from 2018 on.
+- Windows: settings of the new areas are kept in a file next to the user's data.
+- Google Fonts link removed: the page no longer asks the network for anything.
+- New file names: `T17NoteFlowStudio.exe`, `T17NoteFlowStudio-AltoSax.apk`. The Android package and signing key are the same, so it installs over 1.8.0.
+
 ## 1.8.0 (2026-12-24)
 - Android app (`NoteFlowStudio.apk`, Android 7 and later, phones and tablets, portrait and landscape). It is offline, asks for no permissions and keeps clear of the status and navigation bars.
 - Touch layout (`mobile.js`, `mobile.css`): the score is reflowed to the screen width, with paper pages as a second view; exports and printing always use the paper layout.

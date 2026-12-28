@@ -1,6 +1,6 @@
 # T17 NoteFlow Studio
 
-Type music as text and get a professionally engraved score on A4 pages, then export PDF, SVG, PNG, MusicXML or MIDI. Runs in the browser or as a single portable `.exe` on Windows 11.
+Type music as text and get a professionally engraved score on A4 pages, then export PDF, SVG, PNG, MusicXML or MIDI. Or scan printed music: take a photo, check the notes, play along. Runs in the browser, as a single portable `.exe` on Windows 11 and as an Android app, all offline.
 
 ```
 Title=Bài 1 — D major cơ bản
@@ -17,9 +17,13 @@ Time=4/4
 
 ## Download
 
-Get `NoteFlowStudio.exe` from the [Releases](../../releases) page. Double-click to run, nothing to install. It is unsigned, so Windows SmartScreen asks first: *More info → Run anyway*. Settings are kept in a `.storage` folder next to the exe.
+Windows: [`release/T17NoteFlowStudio.exe`](release/T17NoteFlowStudio.exe). Double-click to run, nothing to install. It is unsigned, so Windows SmartScreen asks first: *More info → Run anyway*. Settings are kept in a `.storage` folder next to the exe.
 
-Android phone or tablet: open [`release/NoteFlowStudio.apk`](release/NoteFlowStudio.apk) on the device and allow the browser or file manager to install it. Android 7 or later.
+Android phone or tablet: open [`release/T17NoteFlowStudio-AltoSax.apk`](release/T17NoteFlowStudio-AltoSax.apk) on the device and allow the browser or file manager to install it. Android 8 or later. [Hướng dẫn cài](docs/HUONG_DAN_CAI_APK.md)
+
+## Scan to Score
+
+[Hướng dẫn scan bản nhạc](docs/HUONG_DAN_SCAN.md) · [How it works](docs/MUSIC_OMR_ARCHITECTURE.md) · [Measured accuracy](docs/OMR_BENCHMARK.md) · [Alto sax preset](docs/ALTO_SAX_PRESET.md) · [Android](docs/ANDROID_COMPATIBILITY.md) · [Progress](docs/DEVELOPMENT_PROGRESS.md)
 
 ## Syntax
 
@@ -67,10 +71,11 @@ Line breaks: automatic, by `//` (click a bar in the score to toggle one), a fixe
 ## Run and build
 
 - Web: serve the `app/` folder with any static server (for example `npx serve app`) and open it.
-- Windows exe: `./scripts/build-exe.sh` (Linux or macOS, needs Node and curl) writes `dist/NoteFlowStudio.exe`, built with [Neutralinojs](https://neutralino.js.org) using the WebView2 that ships with Windows 11. Pushing a tag like `v1.0.0` builds it on GitHub Actions and attaches it to the release.
+- Tests: `npm test`. Web copy for old browsers: `npm run web`.
+- Windows exe: `./scripts/build-exe.sh` (Linux or macOS, needs Node and curl) writes `dist/T17NoteFlowStudio.exe`, built with [Neutralinojs](https://neutralino.js.org) using the WebView2 that ships with Windows 11. Pushing a tag like `v1.0.0` builds it on GitHub Actions and attaches it to the release.
 
-- Android: `./scripts/build-apk.sh` (JDK 17+, Gradle 8.13+, Android SDK in `ANDROID_HOME`) writes `dist/NoteFlowStudio.apk`. `android/` is a small WebView shell around `app/`; `app/mobile.js` and `app/mobile.css` lay the same controls out for touch. Try the touch layout in a browser with `?mobile`. Updates must be signed with the same key as the installed version: set `NOTEFLOW_KEYSTORE` and `NOTEFLOW_KEYSTORE_PASSWORD`. The key is private and must never be committed.
+- Android: `./scripts/build-apk.sh` (Node, JDK 17+, Gradle 8.13+, Android SDK 36 in `ANDROID_HOME`, `npm ci` once) writes `dist/T17NoteFlowStudio-AltoSax.apk`. `android/` is a small WebView shell around `app/`; `app/mobile.js` and `app/mobile.css` lay the same controls out for touch. Try the touch layout in a browser with `?mobile`. Updates must be signed with the same key as the installed version: set `NOTEFLOW_KEYSTORE` and `NOTEFLOW_KEYSTORE_PASSWORD`. The key is private and must never be committed.
 
 ## Third-party
 
-Verovio (LGPL-3.0), jsPDF (MIT), svg2pdf.js (MIT), fflate (MIT), Neutralinojs (MIT), Liberation Serif fonts (SIL OFL 1.1).
+See [docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).

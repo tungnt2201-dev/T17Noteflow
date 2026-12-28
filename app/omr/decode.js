@@ -26,6 +26,20 @@
     return { step: k, p: Math.max(.05, Math.min(p, 1.35 - Math.abs(x - k) * .7)) };
   }
 
+  /* How well each key from 7 flats to 7 sharps explains the signs at the start of a line. On soft pictures single signs are unsure,
+     but signs of the right kind that stand in the right order and height are rarely there by chance. */
+  function keyFit(peaks, first) {
+    const l = settle(peaks.filter(s => (s.k === "k#" || s.k === "kb") && s.p > .15 && s.u < 140), 3, 3), miss = first ? Math.min(.5, Math.max(.05, 1 - first.p)) : .7;
+    return Array.from({ length: 15 }, (x, i) => {
+      const f = i - 7, at = f > 0 ? SHARP_AT : FLAT_AT, kind = f > 0 ? "k#" : "kb", rise = f > 0 ? .1 : 1.1, used = new Set(); let v = 0, u = -9; // the middle of a flat lies above its own place
+      for (let j = 0; j < Math.abs(f); j++) {
+        let b = null; for (const s of l) for (const c of [s, ...(s.other || [])]) if (c.k === kind && c.u > u + 3 && (u < 0 || c.u < u + 16 * (j - (used.last || 0))) && Math.abs((MID - c.v) / 5 - at[j] - rise) < .9 && !used.has(s)) { const fit = c.p * (1 - Math.abs((MID - c.v) / 5 - at[j] - rise)); if (!b || fit > b.fit) b = { s, c, fit }; }
+        if (b) { used.add(b.s); used.last = j; u = b.c.u; v += Math.log(10 * b.c.p); } else v += Math.log(miss);
+      }
+      for (const s of l) if (!used.has(s)) v += Math.log(1 - Math.min(.98, s.p)); return v;
+    });
+  }
+
   /* One staff: raw reading, still without key, metre or bar numbers of the piece. */
   function readStaff(peaks, strip) {
     const at = (...k) => peaks.filter(s => k.includes(s.k)), end = strip.used, box = (u0, v0, u1, v1) => strip.box ? strip.box(u0, v0, u1, v1) : null, notices = [];
@@ -79,7 +93,7 @@
     for (const s of settle(at(...DYN).filter(s => s.p > .45), 12, 12)) { const e = events.filter(e => !e.grace).sort((a, b) => Math.abs(a.u - s.u - 2) - Math.abs(b.u - s.u - 2))[0]; if (e && Math.abs(e.u - s.u) < 45) e.dyn = s.k; }
     for (const s of at("breath").filter(s => s.p > .5)) { const e = events.filter(e => e.u < s.u && e.kind === "note").pop(); if (e) e.breath = true; }
     tuplets(events, bars, settle(at("tup3", "tup5", "tup6", "tup7").filter(s => s.p > .4), 10, 14));
-    return { clef: first && first.k, clefP: first ? first.p : 0, events, bars: bars.filter(b => b.u > lead || b.k === "rstart"), keys: keySigs.filter(k => k.p > .3), times, voltas: settle(at("volta1", "volta2").filter(s => s.p > .45), 10, 30), notices, end, lead, box: strip.box };
+    return { clef: first && first.k, clefP: first ? first.p : 0, keyFit: keyFit(peaks, first), events, bars: bars.filter(b => b.u > lead || b.k === "rstart"), keys: keySigs.filter(k => k.p > .3), times, voltas: settle(at("volta1", "volta2").filter(s => s.p > .45), 10, 30), notices, end, lead, box: strip.box };
   }
 
   /* A thick bar along the middle line with a number above it: several bars of rest. */
@@ -102,14 +116,14 @@
   /* The key is printed again on every line, and a change is announced at the end of the line before. The most likely course of keys
      over all lines is taken, so that one badly printed or blurred line cannot change the key on its own. */
   function keyCourse(lines) {
-    const F = 15, see = (r, f) => { if (!r) return 0; const d = Math.abs(r.fifths - f), p = Math.min(.98, Math.max(.3, r.p)); return Math.log(d === 0 ? p : d === 1 ? (1 - p) * .5 + .02 : (1 - p) * .12 + .004); }; let cost = new Float64Array(F), back = [];
-    for (let f = 0; f < F; f++) cost[f] = see(lines[0] && lines[0].key, f - 7);
+    const F = 15, see = (r, f) => { if (!r) return 0; if (r.fit) return r.fit[f + 7]; const d = Math.abs(r.fifths - f), p = Math.min(.98, Math.max(.3, r.p)); return Math.log(d === 0 ? p : d === 1 ? (1 - p) * .5 + .02 : (1 - p) * .12 + .004); }; let cost = new Float64Array(F), back = [];
+    for (let f = 0; f < F; f++) cost[f] = see(lines[0] && lines[0].key, f - 7) - (f === 7 ? 0 : 1);
     for (let i = 1; i < lines.length; i++) {
       const next = new Float64Array(F).fill(-1e9), from = new Int8Array(F), said = lines[i - 1].end;
       for (let a = 0; a < F; a++) for (let b = 0; b < F; b++) { const now = said ? said.fifths + 7 : a, t = now === b ? 0 : said ? -3 : -5, v = cost[a] + t; if (v > next[b]) { next[b] = v; from[b] = a; } }
       for (let b = 0; b < F; b++) next[b] += see(lines[i].key, b - 7); back.push(from); cost = next;
     }
-    let f = top(cost); const out = [f]; for (let i = back.length - 1; i >= 0; i--) out.unshift(f = back[i][f]); return out.map(v => v - 7);
+    let f = top(cost); const out = [f]; for (let i = back.length - 1; i >= 0; i--) out.unshift(f = back[i][f]); const l = Array.from(cost).sort((a, b) => b - a), r = out.map(v => v - 7); r.close = l[0] - l[1] < 2.5; return r;
   }
 
   /* A bracket number belongs to the group of notes around it whose lengths add up. */
@@ -139,8 +153,8 @@
     for (const s of staves) { if (s.clef === "clefF") score.notices.push({ code: "bass-staff", page: pageOf(s), bbox: s.box && s.box(0, 40, s.end, 120) }); }
     const lastAt = s => Math.max(-1, ...s.events.map(e => e.u));
     const seen = used.map(s => { const k = s.keys.find(k => k.u < (s.lead || 0) + 2 && k.u < 140); return k ? k : s.clef ? { fifths: 0, p: s.clefP } : null; });
-    const course = keyCourse(used.map((s, i) => { const l = s.keys.filter(k => k !== seen[i] && k.u >= Math.min(140, s.lead || 0) && k.p > .45); return { key: seen[i], end: l.length ? l[l.length - 1] : null }; }));
-    const lineKey = used.map((s, i) => { const k = seen[i], f = course[i]; if (k && k.fifths === f) return k; return i && !used.some((x, j) => seen[j] && seen[j].fifths === f) ? null : { fifths: f, p: .5, u: 0 }; });
+    const course = keyCourse(used.map((s, i) => { const l = s.keys.filter(k => k !== seen[i] && k.u >= Math.min(140, s.lead || 0) && k.p > .45); return { key: s.keyFit ? { fit: s.keyFit } : seen[i], end: l.length ? l[l.length - 1] : null }; }));
+    const lineKey = used.map((s, i) => { const k = seen[i], f = course[i]; if (k && k.fifths === f) return course.close ? Object.assign({}, k, { p: Math.min(.5, k.p) }) : k; return i && !used.some((x, j) => seen[j] && seen[j].fifths === f) ? null : { fifths: f, p: .5, u: 0 }; });
     let key = null, time = null, curTime = null, pendingStart = false;
     const setKey = (m, k) => { const v = { fifths: k.fifths, mode: "major", status: k.p > SURE ? "auto" : "uncertain" }; if (!key) { key = v; score.keySignature = v; } else if (v.fifths !== key.fifths) { key = v; m.key = v; } };
     const setTime = (m, t) => { const v = { beats: t.beats, unit: t.unit, symbol: t.symbol, status: t.p > SURE ? "auto" : "uncertain" }; if (!curTime && !M.some(x => x !== m && x.ev.length)) { score.timeSignature = v; curTime = v; } else if (!curTime || v.beats !== curTime.beats || v.unit !== curTime.unit) { curTime = v; m.time = v; } };
@@ -214,18 +228,21 @@
     });
     const good = opts.filter(o => o.p > .02).sort((a, b) => b.p - a.p).slice(0, 40); let best = null;
     for (const a of good) { if (has + a.d === cap && (!best || a.p > best.p)) best = { p: a.p, l: [a] }; for (const b of good) if (b.e !== a.e && has + a.d + b.d === cap && a.p * b.p > .02 && (!best || a.p * b.p > best.p)) best = { p: a.p * b.p, l: [a, b] }; }
-    // three equal notes too long for the bar are often a triplet printed without its number: only when just one place fits
+    // three equal notes too long for the bar are often a triplet printed without its number: only when one place fits, or one clearly better than the others
     if (has > cap && !(best && best.p > .3)) { const g = bareTriplets(ev, has - cap); if (g) { g.forEach((e, i) => { e.tuplet = { id: `m${(i / 3) | 0}`, actual: 3, normal: 2 }; if (!e.reasons.includes("tuplet")) e.reasons.push("tuplet"); }); return; } }
     if (!best) return;
     for (const c of best.l) { if (c.drop) ev.splice(ev.indexOf(c.e), 1); else { Object.assign(c.e, c.o); if (!c.e.reasons.includes("duration")) c.e.reasons.push("duration"); } }
   }
   function bareTriplets(ev, over) {
-    const l = ev.filter(e => !e.grace), fits = []; const unit = e => ticksOf(e.type);
-    for (let i = 0, at = 0; i < l.length; at += lengthOf(l[i]), i++) {
-      const u = unit(l[i]), n = over / u; if (u > 1680 || n !== Math.floor(n) || i + n * 3 > l.length || at % (2 * u)) continue; const g = l.slice(i, i + n * 3);
-      if (g.every(e => e.type === l[i].type && !e.dots && !e.tuplet && e.kind === "note")) fits.push(g);
-    }
-    return fits.length === 1 ? fits[0] : null;
+    const l = ev.filter(e => !e.grace), fits = [], lg = e => { const p = e.tup ? e.tup[0] : .1; return Math.max(-3, Math.min(3, Math.log((p + 1e-4) / (1 - p + 1e-4)))); };
+    // groups start on a beat of their own size, counted with the groups before them already shortened
+    (function walk(i, at, left, got, s) {
+      if (!left) { fits.push({ got, s }); return; } if (i >= l.length || fits.length > 60) return;
+      const u = ticksOf(l[i].type), g = l.slice(i, i + 3);
+      if (u <= 1680 && u <= left && at % (2 * u) === 0 && g.length === 3 && g.every(e => e.type === l[i].type && !e.dots && !e.tuplet && e.kind === "note")) walk(i + 3, at + 2 * u, left - u, got.concat(g), s + g.reduce((a, e) => a + lg(e), 0) / 3);
+      walk(i + 1, at + lengthOf(l[i]), left, got, s);
+    })(0, 0, over, [], 0);
+    fits.sort((a, b) => b.s - a.s); return fits.length && (fits.length === 1 || fits[0].s - fits[1].s > .7) ? fits[0].got : null;
   }
   /* Only a suggestion for the person: the metre most bars agree on. */
   function guessTime(M) {

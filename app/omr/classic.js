@@ -18,7 +18,11 @@
       net = net || Net.create({ wasm: options.wasm });
       for (let i = 0; i < a.staves.length; i++) {
         check(); onProgress({ stage: "symbols", page, value: i / a.staves.length, staff: i + 1, staves: a.staves.length }); await pause();
-        const a0 = a.scale, st = Staff.strip(a.ink, a.staves[i]), peaks = net.run(st), r3 = v => Math.round(v * 1e5) / 1e5;
+        const a0 = a.scale; let st = Staff.strip(a.ink, a.staves[i]), peaks = net.run(st);
+        // the clef always stands at the same height: one that does not tells that the staff was found one line too high or too low
+        const clef = peaks.reduce((b, s) => s.k === "clefG" && s.u < 80 && (!b || s.p > b.p) ? s : b, null), off = clef && clef.p > .4 ? (clef.v - 79.2) / 10 : 0;
+        if (Math.abs(Math.abs(off) - 1) < .25) { const t = Staff.shifted(a.staves[i], Math.sign(off)), st2 = Staff.strip(a.ink, t), q = net.run(st2); if (q.some(s => s.k === "clefG" && s.u < 80 && s.p > .4 && Math.abs(s.v - 79.2) < 2.5)) { a.staves[i] = t; st = st2; peaks = q; } }
+        const r3 = v => Math.round(v * 1e5) / 1e5;
         st.box = (u0, v0, u1, v1) => { const p = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => st.map(u, v)), X = p.map(q => q[0] * a.scale / w), Y = p.map(q => q[1] * a.scale / h), x = Math.max(0, Math.min(...X)), y = Math.max(0, Math.min(...Y)); return [r3(x), r3(y), r3(Math.min(1, Math.max(...X)) - x), r3(Math.min(1, Math.max(...Y)) - y)]; };
         let s = Decode.readStaff(peaks, st); if (options.smart) { const t = Staff.strip(a.ink, a.staves[i], options.smart.FORM), own = s; s = options.smart.toStaff(options.smart.reader.read(t), own, st); s.own = options.debug ? own : undefined; }
         s.page = page; s.region = st.box(0, 40, st.used, 120); s.contrast = st.contrast; s.grid = []; for (let u = 0; ; u = Math.min(st.used, u + 60)) { const a = st.map(u, 40), b = st.map(u, 120); s.grid.push([u, r3(a[0] * a0 / w), r3(a[1] * a0 / h), r3(b[0] * a0 / w), r3(b[1] * a0 / h)]); if (u >= st.used) break; } delete s.box;

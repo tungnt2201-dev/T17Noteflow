@@ -268,6 +268,8 @@
     const map = (u, v) => { const c = cols[clamp(Math.round(u), 0, cols.length - 1)], t = (v - H / 2) * c[2]; return [c[0] + (u - clamp(u, 0, cols.length - 1)) * c[2] - t * c[3], c[1] + t]; };
     return { data: out, width: W, height: H, used: xs.length, map, contrast: k / 255 };
   }
+  /* The same staff one line lower (1) or higher (-1). */
+  const shifted = (st, by) => Object.assign({}, st, { y: Array.from(st.y, (y, i) => y + by * st.s[Math.min(i, st.s.length - 1)]) });
   /* From a picture to its strips. scale leads from working pixels to picture pixels. */
   function analyse(img, opt = {}) {
     const g = grayOf(img), m = opt.space ? { space: opt.space, strength: 1 } : staffSpace(g), f = SPACE / m.space;
@@ -284,5 +286,5 @@
     if (!opt.single) staves = besideNeighbours(ink, staves);
     return { ink, staves, space: m.space, strength: m.strength, scale };
   }
-  return { SPACE, STRIP, grayOf, resize, inkMap, profile, comb, staffSpace, findStaves, strip, analyse, yAt, sAt, boxBlur };
+  return { SPACE, STRIP, grayOf, resize, inkMap, profile, comb, staffSpace, findStaves, strip, shifted, analyse, yAt, sAt, boxBlur };
 });

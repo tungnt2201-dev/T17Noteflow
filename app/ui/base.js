@@ -81,7 +81,9 @@
   UI.freeWorker = () => { if (worker && !wait.size) { worker.terminate(); worker = null; } };
 
   /* A picture file, turned the way the camera says and no larger than limit, as pixels. */
-  UI.decode = async function (blob, limit) {
+  let decoding = Promise.resolve(); // one at a time: a photo of a modern phone takes up to 200 MB while it is opened
+  UI.decode = (blob, limit) => { const r = decoding.then(() => decode(blob, limit)); decoding = r.catch(() => {}); return r; };
+  async function decode(blob, limit) {
     const url = URL.createObjectURL(blob);
     try {
       const img = new Image(); img.decoding = "async"; img.src = url; await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error("image")); });
@@ -89,6 +91,6 @@
       const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height); img.src = "";
       const d = g.getImageData(0, 0, c.width, c.height); c.width = c.height = 0; return { width: d.width, height: d.height, data: d.data, natural: [w, h] };
     } finally { URL.revokeObjectURL(url); }
-  };
+  }
   UI.toBlob = (img, type = "image/jpeg", q = .85) => new Promise((res, rej) => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(img.buffer || img.data), img.width, img.height), 0, 0); c.toBlob(b => { c.width = c.height = 0; b ? res(b) : rej(new Error("image")); }, type, q); });
 })();
