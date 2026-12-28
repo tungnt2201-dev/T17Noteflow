@@ -1,5 +1,5 @@
 /* NoteFlow Studio, touch layout for Android phones and tablets.
-   Moves the controls of index.html into a top bar, a player bar and sheets, and adds: a note keypad,
+   Moves the controls of index.html into a top bar, a player bar and sheets, and adds: a row of characters for the editor,
    a play position set by tapping a bar, a score that glides along while playing, and Android file access.
    app.js keeps doing all the work; it calls the hooks in window.NFMobile. */
 if (document.documentElement.classList.contains("mobile")) {
@@ -32,7 +32,6 @@ if (document.documentElement.classList.contains("mobile")) {
     open: I('<path d="M3 18V6a1 1 0 0 1 1-1h5l2 3h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>'),
     save: I('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
     back: I('<path d="M20 6H9l-6 6 6 6h11z"/><path d="m12 9.5 5 5m0-5-5 5"/>'),
-    kbd: I('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>')
   };
 
   // ---------- frame ----------
@@ -269,31 +268,15 @@ if (document.documentElement.classList.contains("mobile")) {
   };
   desk.addEventListener("touchend", endPinch); desk.addEventListener("touchcancel", endPinch);
 
-  // ---------- editor and note keypad ----------
+  // ---------- editor ----------
+  // Text is typed on the keyboard of the device. The row above it holds the characters that sit two or three pages deep there.
   const src = $("src"), side = document.querySelector(".side");
-  const pad = el(`<div class="m-pad">
-    <div class="m-strip" id="kDur"></div>
-    <div class="m-notes" id="kNotes"></div>
-    <div class="m-symrow"><button data-oct="-1" aria-label="Xuống một quãng tám">▼</button><output id="kOct" aria-label="Quãng tám"></output><button data-oct="1" aria-label="Lên một quãng tám">▲</button><div class="m-strip" id="kSym"></div></div></div>`);
-  $("tab-edit").append(pad);
-  const K = { dur: 1, dot: false, oct: 4, acc: "" };
-  // small note pictures for the length keys: [beats, open head, stem, flags]
-  const notePic = (open, stem, flags) => `<svg class="m-np" viewBox="0 0 20 28" aria-hidden="true"><ellipse cx="7" cy="22" rx="5" ry="3.6" transform="rotate(-20 7 22)" ${open ? 'fill="none" stroke="currentColor" stroke-width="2"' : 'fill="currentColor"'}/>${stem ? '<path d="M11.6 21V3" stroke="currentColor" stroke-width="1.7"/>' : ""}${[...Array(flags)].map((_, i) => `<path d="M11.6 ${3 + i * 5}c1 4 6 4 5 9" fill="none" stroke="currentColor" stroke-width="1.8"/>`).join("")}</svg>`;
-  const DURS = [[4, "Nốt tròn", 1, 0, 0], [2, "Nốt trắng", 1, 1, 0], [1, "Nốt đen", 0, 1, 0], [.5, "Móc đơn", 0, 1, 1], [.25, "Móc kép", 0, 1, 2]];
-  $("kDur").innerHTML = DURS.map(([v, n, o, s, f]) => `<button data-d="${v}" aria-label="${n}">${notePic(o, s, f)}</button>`).join("")
-    + `<button data-dot aria-label="Chấm dôi">•</button><i></i><button data-acc="#" aria-label="Thăng">♯</button><button data-acc="b" aria-label="Giáng">♭</button><button data-acc="n" aria-label="Bình">♮</button>`;
-  $("kNotes").innerHTML = "CDEFGAB".split("").map(n => `<button data-n="${n}"><b>${n}</b><small>${{ C: "Đô", D: "Rê", E: "Mi", F: "Fa", G: "Son", A: "La", B: "Si" }[n]}</small></button>`).join("")
-    + `<button data-r aria-label="Dấu lặng"><b>R</b><small>Lặng</small></button><button data-bk aria-label="Xóa">${ICON.back}</button>`;
-  // kinds: word = its own token, tail = sticks to the note before, join = links the note before and the next one, lead = sticks to the next note
-  const SYMS = [["|", "word", "|", "Vạch nhịp"], ["//", "word", "//", "Xuống dòng"], ["-", "join", "nối đuôi"], ["~", "tail", "dấu nối"], ["_", "join", "chùm 3"], ["(", "lead", "( luyến"], [")", "tail", "luyến )"], ["|:", "word", "|:"], [":|", "word", ":|"], ["[1", "word", "[1"], ["[2", "word", "[2"], [".", "tail", "staccato"], [">", "tail", "nhấn"], ["=", "tail", "tenuto"], ["fer", "tail", "fermata"], ["tr", "tail", "trill"], ["'", "word", "lấy hơi"], ["@p", "word", "p"], ["@mf", "word", "mf"], ["@f", "word", "f"], ["%", "word", "% chép ô"]];
-  $("kSym").innerHTML = `<button data-kbd aria-label="Bàn phím chữ">${ICON.kbd}</button>` + SYMS.map(([s, k, t, a]) => `<button data-s="${esc(s)}" data-k="${k}" aria-label="${esc(a || t)}">${esc(t)}</button>`).join("");
-  function syncKeys() {
-    pad.querySelectorAll("[data-d]").forEach(b => b.classList.toggle("on", +b.dataset.d === K.dur));
-    pad.querySelector("[data-dot]").classList.toggle("on", K.dot);
-    pad.querySelectorAll("[data-acc]").forEach(b => b.classList.toggle("on", b.dataset.acc === K.acc));
-    $("kOct").textContent = K.oct;
-  }
-  // replace [a, b) of the source through the app's undo history, keeping the letter keyboard closed
+  for (const [k, v] of [["autocapitalize", "off"], ["autocomplete", "off"], ["autocorrect", "off"], ["inputmode", "text"]]) src.setAttribute(k, v);
+  const keys = el(`<div class="m-keys" role="toolbar" aria-label="Ký hiệu">${[..."|-~_().>=#/:'@[]{}%^*\""].map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`);
+  $("tab-edit").append(keys);
+  keys.addEventListener("pointerdown", e => e.preventDefault()); keys.addEventListener("mousedown", e => e.preventDefault()); // the caret and the keyboard stay
+  keys.addEventListener("click", e => { const b = e.target.closest("button"); if (b) put(src.selectionStart, src.selectionEnd, b.dataset.c); });
+  // replace [a, b) of the source through the app's undo history, keeping the caret in place
   function put(a, b, str) { A.markCaret(); src.setRangeText(str, a, b, "end"); A.textChanged(); keepCaretVisible(); }
   // the browser only scrolls to the caret when typing on its own keyboard: find the caret line with a copy of the text
   const ghost = el('<div class="m-ghost" aria-hidden="true"></div>'); document.body.append(ghost);
@@ -305,67 +288,20 @@ if (document.documentElement.classList.contains("mobile")) {
     const y = mark.offsetTop + parseFloat(cs.paddingTop);
     if (y < src.scrollTop + lh || y + 2 * lh > src.scrollTop + src.clientHeight) src.scrollTop = y - (src.clientHeight - lh) / 2;
   }
-  const LEN = { w: 4, h: 2, q: 1, e: .5, s: .25 };
-  const num = s => s ? parseFloat(s.replace(",", ".")) : null;
-  // beats already typed in the bar that ends at the caret, or null when it holds something this simple count does not know
-  function beats(text) {
-    const bar = text.slice(text.lastIndexOf("|") + 1).replace(/^[ \t]*([A-Za-z]+[ \t]*=|#).*$/gm, "");
-    if (/[_{%*]/.test(bar)) return null;
-    let sum = 0;
-    for (const w of bar.replace(/@text\s*"[^"]*"/g, "").split(/[\s-]+/)) {
-      const m = w.match(/^\(*(\d*[.,]?\d+)?(?:([A-Ga-g])[#bn]*\d|R(w|h|q|e|s)?)/);
-      if (m) sum += m[2] || !m[3] ? num(m[1]) ?? 1 : num(m[1]) ?? LEN[m[3]];
-    }
-    return sum;
+  // while the keyboard is open only the score, the text and the row of characters share the height that is left
+  const tall = {}; let editing = false;
+  function keyboardOpen() {
+    const w = innerWidth, h = innerHeight; tall[w] = Math.max(tall[w] || 0, h);
+    const on = editing && document.activeElement === src && h < tall[w] - 120, was = root.classList.contains("m-typing"); root.classList.toggle("m-typing", on);
+    if (on !== was && editing) requestAnimationFrame(() => { if (document.activeElement === src) keepCaretVisible(); showCaretBar(); });
   }
-  // notes belong below the header lines, wherever the caret happens to be
-  function leaveHeader() {
-    const t = src.value, a = src.selectionStart, line = t.slice(t.lastIndexOf("\n", a - 1) + 1).split("\n")[0];
-    if (/^[ \t]*[A-Za-z]+[ \t]*=/.test(line)) src.setSelectionRange(t.length, t.length);
-  }
-  function typeNote(name) {
-    leaveHeader();
-    const a = src.selectionStart, b = src.selectionEnd, t = src.value, before = t.slice(0, a), d = K.dur * (K.dot ? 1.5 : 1);
-    const glue = !before || /[\s\-_({]$/.test(before) ? "" : " ";
-    let s = `${glue}${d === 1 ? "" : d}${name === "R" ? "R" : name + K.acc + K.oct}`;
-    // close the bar when it is full, if the caret is at the end of a line
-    const rest = t.slice(b), tail = /^[ \t]*(\n|$)/.test(rest), cap = A.score ? A.score.time.beats * 4 / A.score.time.unit : 0, sum = tail && cap ? beats(before + s) : null;
-    s += sum != null && Math.abs(sum - cap) < 1e-6 ? " | " : /^[ \t]/.test(rest) ? "" : " ";
-    put(a, b, s); K.acc = ""; syncKeys();
-  }
-  function typeSym(s, kind) {
-    leaveHeader();
-    let a = src.selectionStart; const b = src.selectionEnd, t = src.value;
-    if (kind === "tail" || kind === "join") while (a > 0 && /[ \t]/.test(t[a - 1])) a--;
-    const pre = (kind === "word" || kind === "lead") && a > 0 && !/[\s({]$/.test(t.slice(0, a)) ? " " : "";
-    const next = t.slice(b);
-    put(a, b, pre + s + (kind === "join" || kind === "lead" || (kind === "tail" && /^[ \t]/.test(next)) ? "" : " "));
-  }
-  function backspace() {
-    const a = src.selectionStart, b = src.selectionEnd, t = src.value;
-    if (a !== b) return put(a, b, "");
-    const m = t.slice(0, a).match(/(\n|[^\s\-_]+[ \t]*|[\-_]+[ \t]*|[ \t]+)$/); if (m) put(a - m[0].length, a, "");
-  }
-  pad.addEventListener("pointerdown", e => e.preventDefault()); pad.addEventListener("mousedown", e => e.preventDefault()); // the caret stays in the text
-  pad.addEventListener("click", e => {
-    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-    if (d.d) K.dur = +d.d; else if ("dot" in d) K.dot = !K.dot; else if (d.acc) K.acc = K.acc === d.acc ? "" : d.acc; else if (d.oct) K.oct = Math.min(8, Math.max(1, K.oct + +d.oct));
-    else if (d.n) return typeNote(d.n); else if ("r" in d) return typeNote("R"); else if ("bk" in d) return backspace(); else if (d.s) return typeSym(d.s, d.k); else if ("kbd" in d) return setLetters(true);
-    syncKeys();
-  });
-  // letter keyboard of the device, for titles and rare symbols
-  const lettersOff = el(`<button class="m-chip m-lettersoff" hidden>♪ Phím nốt nhạc</button>`); $("tab-edit").insertBefore(lettersOff, $("status"));
-  lettersOff.onclick = () => setLetters(false);
-  function setLetters(on) {
-    pad.hidden = on; lettersOff.hidden = !on; src.inputMode = on ? "text" : "none";
-    const p = src.selectionStart; src.blur(); if (on || editing) setTimeout(() => { src.focus({ preventScroll: true }); src.setSelectionRange(p, p); keepCaretVisible(); if (on) native?.showKeyboard(); }, 40);
-  }
-  let editing = false;
+  addEventListener("resize", keyboardOpen); src.addEventListener("focus", keyboardOpen); src.addEventListener("blur", keyboardOpen); keyboardOpen();
   function setEdit(on) {
     editing = on; root.classList.toggle("m-editing", on); $("mEdit").setAttribute("aria-pressed", on);
     $("mEdit").innerHTML = on ? `${ICON.done}<span>Xong</span>` : `${ICON.edit}<span>Soạn</span>`;
     if (!on && !A.playing) setHead2(null);
-    if (on) { if (!src.selectionStart) src.setSelectionRange(src.value.length, src.value.length); setLetters(false); } else src.blur();
+    if (on) { if (!src.selectionStart) src.setSelectionRange(src.value.length, src.value.length); src.focus({ preventScroll: true }); keepCaretVisible(); native?.showKeyboard(); } else src.blur();
+    keyboardOpen();
   }
   $("mEdit").onclick = () => setEdit(!editing);
   // the bar being edited is marked and kept in view
@@ -425,5 +361,5 @@ if (document.documentElement.classList.contains("mobile")) {
   // first start on a tablet: larger notes, it is read from further away
   if (!localStorage.getItem("nf-touch")) { try { localStorage.setItem("nf-touch", "1"); } catch (e) {} if (Math.min(screen.width, screen.height) >= 600) S.noteScale = 1.3; }
 
-  syncKeys(); syncBar(); syncTitle(); syncPos(); syncView(); setLetters(false); A.zoomToFit();
+  syncBar(); syncTitle(); syncPos(); syncView(); A.zoomToFit();
 }

@@ -6,7 +6,7 @@
   // and sets window.NFMobile, whose hooks are called from here
   const MOBILE = document.documentElement.classList.contains("mobile");
   const M = () => window.NFMobile || {};
-  const APP_VERSION = "2.0.0";
+  const APP_VERSION = "2.1.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -413,8 +413,8 @@ Time=6/8
     if (!n) { setStatus("err", "Bộ khắc nhạc không đọc được dữ liệu. " + esc(tk.getLog())); return false; }
     const box = $("pages");
     if (fitWidth) zoomToFit(); // the paper size may have changed
-    box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${pageWidth()}">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
-    measureEls = [...box.querySelectorAll("g.measure")];
+    els = null; box.innerHTML = svgs.map((s, i) => `<div class="page" style="--pw:${pageWidth()}">${s}<div class="pno">${n > 1 ? i + 1 : ""}</div></div>`).join("");
+    measureEls = [...box.querySelectorAll("g.measure")]; if (!playing) { timeline = null; prepare(); }
     measureEls.forEach((g, i) => { g.dataset.i = i; g.classList.toggle("brk", !!breaks[i]); });
     clampRange(); drawRange();
     if (playing) { buildProg(); lit.forEach(id => byId(id)?.classList.add("playing")); }
@@ -530,25 +530,41 @@ Time=6/8
     saxC: { lvl: .27, att: .06, h: [.7, 1, .75, .35, .3, .2, .12, .08, .05, .03], det: [[0, .8], [4, .3]], scoop: .985, vr: 5.6, vd: .25, vd2: .016, lp0: 1100, lp1: 2000, lp2: 1700, f1: 650, g1: 9, f2: 1300, g2: 5, nf: 2000, nb: .05, ns: .008 },
     saxB: { lvl: .30, att: .05, h: [1, .8, .9, .5, .45, .3, .22, .15, .1, .07, .05, .03], det: [[0, .8], [5, .35]], scoop: .97, vr: 5.2, vd: .4, vd2: .012, lp0: 1500, lp1: 2800, lp2: 2300, f1: 800, g1: 7, f2: 1700, g2: 4, nf: 2500, nb: .07, ns: .01 }
   };
-  let ac = null, master = null, noiseBuf = null, playing = false, raf = 0, queue = [], lit = new Set(), prog = null, runId = 0;
-  const byId = id => document.querySelector(`#pages [data-id="${id}"]`) || document.getElementById(id);
+  let ac = null, master = null, playing = false, raf = 0, queue = [], lit = new Set(), prog = null, runId = 0;
+  // looked up once per engraving: searching the whole page for every note is slow on a phone
+  let els = null;
+  const byId = id => {
+    if (!els) { els = new Map(); document.querySelectorAll("#pages g[id], #pages g[data-id]").forEach(g => { const k = g.dataset.id || g.id; if (!els.has(k)) els.set(k, g); }); }
+    const g = els.get(id); return g && g.isConnected ? g : null;
+  };
   const midiFreq = m => 440 * 2 ** ((m - 69) / 12);
   function ensureAC() {
-    if (ac) return;
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    master = ac.createGain(); master.gain.value = 0.9;
-    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    master.connect(comp); comp.connect(ac.destination);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    clearTimeout(idleT); if (ac && ac.state !== "closed") return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ac = new AC({ latencyHint: MOBILE ? "playback" : "interactive" }); } catch (e) { ac = new AC(); } // a phone gets the larger buffer: no gaps when it is busy
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ac.destination);
+    out = comp; newBus();
   }
-  function voiceSax(P, t, fr, dur) {
+  // everything of one playback goes through its own bus, so stopping is one cut and the audio device can stay open
+  let out = null, idleT = 0;
+  function newBus() { if (master) { try { master.disconnect(); } catch (e) {} } master = ac.createGain(); master.gain.value = .9; master.connect(out); }
+  function hush() { if (!ac) return; newBus(); clearTimeout(idleT); idleT = setTimeout(() => { if (!playing && ac) ac.suspend(); }, 8000); }
+  // what the voices need once per audio context: a second of noise and the wave of the sound
+  const kits = new WeakMap();
+  function kitOf(ac) {
+    let k = kits.get(ac); if (k) return k;
+    const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = noise.getChannelData(0); let r = 1;
+    for (let i = 0; i < d.length; i++) { r = r * 16807 % 2147483647; d[i] = r / 1073741824 - 1; }
+    kits.set(ac, k = { noise, waves: new Map() }); return k;
+  }
+  function waveOf(ac, P) { const w = kitOf(ac).waves; if (!w.has(P)) w.set(P, ac.createPeriodicWave(new Float32Array(P.h.length + 1), new Float32Array([0, ...P.h]))); return w.get(P); }
+  function voiceSax(ac, master, P, t, fr, dur) {
     const end = t + Math.max(.1, dur * 0.97);
     const amp = ac.createGain(); amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(P.lvl, t + P.att); amp.gain.linearRampToValueAtTime(P.lvl * .8, t + .25);
     amp.gain.setValueAtTime(P.lvl * .8, Math.max(t + .26, end - .05)); amp.gain.linearRampToValueAtTime(0, end + .06);
     const mix = ac.createGain();
-    const wave = ac.createPeriodicWave(new Float32Array(P.h.length + 1), new Float32Array([0, ...P.h]));
+    const wave = waveOf(ac, P);
     for (const [det, gn] of P.det) {
       const o = ac.createOscillator(); o.setPeriodicWave(wave); o.detune.value = det;
       o.frequency.setValueAtTime(fr * P.scoop, t); o.frequency.exponentialRampToValueAtTime(fr, t + .07);
@@ -562,13 +578,13 @@ Time=6/8
     const f2 = ac.createBiquadFilter(); f2.type = "peaking"; f2.frequency.value = P.f2; f2.Q.value = 1.8; f2.gain.value = P.g2;
     const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 140;
     mix.connect(lp); lp.connect(f1); f1.connect(f2); f2.connect(hp); hp.connect(amp); amp.connect(master);
-    const ns = ac.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true;
+    const ns = ac.createBufferSource(); ns.buffer = kitOf(ac).noise; ns.loop = true;
     const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = P.nf; bp.Q.value = .8;
     const ng = ac.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(P.nb, t + .02); ng.gain.exponentialRampToValueAtTime(P.ns, t + .18);
     ng.gain.setValueAtTime(P.ns, Math.max(t + .19, end - .04)); ng.gain.linearRampToValueAtTime(0, end + .05);
     ns.connect(bp); bp.connect(ng); ng.connect(master); ns.start(t); ns.stop(end + .1);
   }
-  function voicePiano(t, f, dur) {
+  function voicePiano(ac, master, t, f, dur) {
     const amps = [1, .55, .38, .24, .15, .1, .07, .045], base = Math.min(3, Math.max(.7, 2.6 * (261 / f) ** .6));
     const end = t + Math.max(.12, dur), rel = .22;
     const out = ac.createGain(); out.gain.setValueAtTime(.2, t); out.gain.setValueAtTime(.2, end); out.gain.linearRampToValueAtTime(0, end + rel);
@@ -579,7 +595,7 @@ Time=6/8
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .004); g.gain.exponentialRampToValueAtTime(a * .0008, t + base / (k ** .6) + .05);
       o.connect(g); g.connect(out); o.start(t); o.stop(end + rel + .05);
     });
-    const ns = ac.createBufferSource(); ns.buffer = noiseBuf; const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(6000, f * 4);
+    const ns = ac.createBufferSource(); ns.buffer = kitOf(ac).noise; const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(6000, f * 4);
     const ng = ac.createGain(); ng.gain.setValueAtTime(.12, t); ng.gain.exponentialRampToValueAtTime(.001, t + .03);
     ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start(t); ns.stop(t + .05);
   }
@@ -588,8 +604,31 @@ Time=6/8
     const o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(strong ? 1760 : 1175, t); o.frequency.exponentialRampToValueAtTime(strong ? 1100 : 760, t + .03);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(strong ? .5 : .32, t + .002); g.gain.exponentialRampToValueAtTime(.0008, t + .07); o.connect(g); g.connect(master); o.start(t); o.stop(t + .09);
   }
-  function voice(t, f, dur) {
-    if (f < 0) return click(t, f === -2); if (S.sound === "piano") voicePiano(t, f, dur); else voiceSax(SAX[S.sound] || SAX.saxC, t, f, dur); }
+  const voice = (ac, master, t, f, dur) => S.sound === "piano" ? voicePiano(ac, master, t, f, dur) : voiceSax(ac, master, SAX[S.sound] || SAX.saxC, t, f, dur);
+
+  // ---------- ready-made notes ----------
+  // One note takes some twenty audio nodes. Made live, a slow phone (or one saving power) cannot keep up and the sound stalls.
+  // So every different note of a song is worked out once, in the background, and then played like a small recording.
+  const TAIL = .35, NOTE_MB = 48, made = new Map(); let madeBytes = 0, making = null; const wanted = new Map();
+  const noteKey = (f, dur) => `${S.sound} ${f.toFixed(2)} ${dur.toFixed(3)} ${ac.sampleRate}`;
+  function noteBuf(f, dur) {
+    const k = noteKey(f, dur), b = made.get(k); if (b) { made.delete(k); made.set(k, b); return b; }
+    if (!wanted.has(k)) wanted.set(k, { sound: S.sound, f, dur }); return null;
+  }
+  function makeNotes() { return making = making || makeSome().catch(e => { console.warn("notes", e); wanted.clear(); }).then(() => { making = null; }); }
+  async function makeSome() {
+    while (wanted.size && ac) {
+      const rate = ac.sampleRate, job = []; let n = 0;
+      for (const [k, w] of wanted) { if (job.length && (job.length >= 6 || n > rate * 6)) break; wanted.delete(k); if (w.sound !== S.sound) continue; const len = Math.ceil((w.dur + TAIL) * rate); job.push({ k, w, at: n, len }); n += len; }
+      if (!job.length) continue;
+      const off = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, n, rate);
+      for (const j of job) voice(off, off.destination, j.at / rate, j.w.f, j.w.dur);
+      const all = (await off.startRendering()).getChannelData(0);
+      for (const j of job) { const b = off.createBuffer(1, j.len, rate); b.getChannelData(0).set(all.subarray(j.at, j.at + j.len)); made.set(j.k, b); madeBytes += j.len * 4; }
+      for (const [k, b] of made) { if (madeBytes < NOTE_MB * 1e6) break; made.delete(k); madeBytes -= b.length * 4; }
+      if (playing) feedVoices();
+    }
+  }
 
   // ---------- playback range ----------
   const hasPickup = () => !!(score && score.measures[0] && score.measures[0].pickup);
@@ -656,7 +695,7 @@ Time=6/8
   document.querySelectorAll("#loopSeg button").forEach(b => b.onclick = () => { S.loop = b.dataset.lp === "n" ? Math.max(2, S.loopN | 0) : +b.dataset.lp; syncTransport(); persist(); });
   $("loopN").onchange = e => { S.loopN = Math.min(99, Math.max(2, +e.target.value || 2)); e.target.value = S.loopN; if (S.loop > 1) S.loop = S.loopN; syncTransport(); persist(); };
   $("loopGap").onchange = e => { S.loopGap = Math.min(60, Math.max(0, +e.target.value || 0)); e.target.value = S.loopGap; persist(); };
-  document.querySelectorAll("#speedSeg button").forEach(b => b.onclick = () => { S.speed = +b.dataset.sp; syncTransport(); persist(); });
+  document.querySelectorAll("#speedSeg button").forEach(b => b.onclick = () => { S.speed = +b.dataset.sp; syncTransport(); persist(); prepare(); });
   document.querySelectorAll("#progSeg button").forEach(b => b.onclick = () => { S.prog = b.dataset.pg; syncTransport(); persist(); if (playing) { clearProg(); buildProg(); } });
   $("sound").onchange = e => { S.sound = e.target.value; persist(); if (!playing) preview(); };
   $("tStop").onclick = () => stop();
@@ -664,8 +703,8 @@ Time=6/8
   // short audition of the chosen sound
   function preview() {
     try { ensureAC(); ac.resume(); } catch (e) { return; }
-    const t = ac.currentTime + .05; [64, 67, 71].forEach((m, i) => voice(t + i * .42, midiFreq(m), .38));
-    setTimeout(() => { if (!playing && ac) { ac.close(); ac = null; } }, 2500);
+    const t = ac.currentTime + .05; [64, 67, 71].forEach((m, i) => voice(ac, master, t + i * .42, midiFreq(m), .38));
+    clearTimeout(idleT); idleT = setTimeout(() => { if (!playing && ac) ac.suspend(); }, 4000); prepare();
   }
 
   // ---------- note progress fill ----------
@@ -696,7 +735,7 @@ Time=6/8
   const setFill = (id, f) => { const el = prog && prog.get(id); if (el) { f = Math.max(0, Math.min(1, f)); el.style.width = f * 100 + "%"; el.style.borderRightWidth = f > 0 && f < 1 ? "3px" : "0"; } };
 
   // ---------- playback ----------
-  let timeline = null;
+  let timeline = null, readyT = 0;
   function buildTimeline() {
     const tm = tk.renderToTimemap({ includeMeasures: true, includeRests: true });
     const idOf = g => g.dataset.id || g.id, mIdx = new Map(measureEls.map((g, i) => [idOf(g), i]));
@@ -716,11 +755,28 @@ Time=6/8
     }
     return tl;
   }
-  // Sounds are handed to the audio engine up front on a computer, but a phone cannot hold the thousands of
-  // audio nodes of a whole song, so there they are created shortly before they are heard.
-  const AHEAD = MOBILE ? 1.5 : Infinity;
+  // The slow part of starting is done while nobody waits for it: once the score stands still.
+  function prepare(ms = 700) {
+    clearTimeout(readyT); readyT = setTimeout(() => {
+      if (playing || !tk || !score || !score.measures.length) return;
+      try { timeline = timeline || buildTimeline(); ensureAC(); eachNote((f, d) => noteBuf(f, d)); makeNotes(); } catch (e) { console.warn(e); }
+    }, ms);
+  }
+  function eachNote(fn, from = 0, to = timeline.length) { for (let i = from; i < to; i++) if (timeline[i]) for (const n of timeline[i].notes) if (n.pitch > 0 && n.dur > 0) fn(midiFreq(n.pitch), n.dur / S.speed); }
+  // Notes are handed over well ahead, so a busy moment of the page is not heard. One not ready in time is made live.
+  const AHEAD = MOBILE ? 8 : 60, LIVE = .6;
   let voices = [];
-  function feedVoices(now) { while (voices.length && voices[0][0] < now + AHEAD) voice(...voices.shift()); }
+  function feedVoices() {
+    const now = ac.currentTime, later = []; let i = 0;
+    for (; i < voices.length && voices[i][0] < now + AHEAD; i++) {
+      const [t, f, dur] = voices[i]; if (t < now - .08) continue; // too late: a burst of missed notes would only make it worse
+      if (f < 0) { if (t < now + 1.5) click(t, f === -2); else later.push(voices[i]); continue; }
+      const b = noteBuf(f, dur);
+      if (b) { const s = ac.createBufferSource(); s.buffer = b; s.connect(master); s.start(t); }
+      else if (t < now + LIVE) voice(ac, master, t, f, dur); else later.push(voices[i]);
+    }
+    voices = later.concat(voices.slice(i)); if (wanted.size) makeNotes();
+  }
   function scheduleLoop(base, startAt = null) {
     const r = S.range || { from: 0, to: score.measures.length - 1 };
     let seq = Core.playOrder(score.measures, r.from, r.to);
@@ -744,37 +800,54 @@ Time=6/8
       if (S.metro) { const { n, sec } = beatOf(i), len = m.end - m.start, skip = score.measures[i].pickup ? Math.max(0, Math.round((n * sec - len) / sec * 1000) / 1000) : 0; for (let k = Math.ceil(skip); k < n && (k - skip) * sec < len - .001; k++) voices.push([base + (acc + (k - skip) * sec) * sp, k ? -1 : -2, 0]); }
       acc += m.end - m.start;
     }
-    queue.sort((a, b) => a.t - b.t); voices.sort((a, b) => a[0] - b[0]); feedVoices(ac.currentTime);
+    queue.sort((a, b) => a.t - b.t); voices.sort((a, b) => a[0] - b[0]); feedVoices();
     return base + acc * sp;
   }
-  function play(startAt = null) {
+  let feedT = 0, bar = 0, rescued = 0;
+  function play(startAt = null, again = false) {
     if (!tk || !score) return;
-    try { ensureAC(); ac.resume(); } catch (e) { toast("Trình duyệt không cho phát âm thanh"); return; }
-    timeline = buildTimeline(); queue = []; voices = []; passes = 1; active = new Map();
-    const t0 = ac.currentTime + 0.15;
-    passEnd = scheduleLoop(t0, startAt); rest = { from: 0, to: 0, queued: false };
+    try { ensureAC(); } catch (e) { toast("Trình duyệt không cho phát âm thanh"); return; }
+    clearTimeout(readyT); cancelAnimationFrame(raf); clearInterval(feedT); if (!again) rescued = 0;
+    const my = ++runId, wake = ac.resume(); playing = true; setPlayBtn(true); queue = []; voices = [];
+    timeline = timeline || buildTimeline();
+    // the first notes must be ready before the clock starts; with a prepared song this takes no time
+    const r = S.range || { from: 0, to: score.measures.length - 1 }, first = startAt ?? r.from; bar = first; let missing = false; eachNote((f, d) => { if (!noteBuf(f, d)) missing = true; }, first, Math.min(first + 2, timeline.length));
+    const enough = missing ? makeNotes() : null, wait = ms => new Promise(res => setTimeout(res, ms));
+    Promise.race([Promise.all([wake, enough]), wait(1200)]).catch(() => {}).then(() => { if (playing && my === runId) run(my, startAt); });
+  }
+  function run(my, startAt) {
+    passes = 1; active = new Map();
+    passEnd = scheduleLoop(ac.currentTime + 0.15, startAt); rest = { from: 0, to: 0, queued: false };
     buildProg();
-    playing = true; setPlayBtn(true);
-    const my = ++runId;
+    let seen = -1, seenAt = performance.now(), asked = false, late = 0, next = null;
+    // apart from drawing: hands over notes, and notices when Android has stopped the sound
+    const care = () => {
+      if (!playing || my !== runId) return clearInterval(feedT);
+      feedVoices(); late = Math.min(.4, ac.outputLatency || ac.baseLatency || 0);
+      const t = performance.now(); if (ac.currentTime !== seen || document.hidden) { seen = ac.currentTime; seenAt = t; asked = false; return; }
+      if (t - seenAt > 600 && !asked) { asked = true; ac.resume(); }
+      if (t - seenAt > 2000) { if (rescued++ > 2) { stop(); toast("Điện thoại đang chặn âm thanh. Hãy bấm Phát lại."); return; } const old = ac; ac = master = null; try { old.close(); } catch (e) {} play(bar, true); }
+    };
+    clearInterval(feedT); feedT = setInterval(care, 250);
     const tick = () => {
       if (!playing || my !== runId) return;
-      const now = ac.currentTime; feedVoices(now);
+      const now = ac.currentTime - late; // what is heard now, not what is being computed
       while (queue.length && queue[0].t <= now) {
         const ev = queue.shift();
         if (ev.type === "reset") resetMarks();
         else if (ev.type === "count") { hooks.count?.(ev.n); }
-        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); M().atBar?.(ev.bar); hooks.bar?.(ev.bar); hooks.note?.(ev.id); }
+        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); bar = ev.bar; M().atBar?.(ev.bar); hooks.bar?.(ev.bar); hooks.note?.(ev.id); }
         else { byId(ev.id)?.classList.remove("playing"); lit.delete(ev.id); setFill(ev.id, 1); active.delete(ev.id); }
       }
       // touch build: start moving to the next line a moment before it is played
-      if (MOBILE) { const nx = queue.find(q => q.type === "on"); if (nx && nx.t - now < .35) { const el = byId(nx.id); if (el) scrollIntoViewIfNeeded(el); } }
+      if (MOBILE) { const nx = queue.find(q => q.type === "on"); if (nx && nx !== next && nx.t - now < .35) { next = nx; const el = byId(nx.id); if (el) scrollIntoViewIfNeeded(el); } }
       active.forEach((ev, id) => setFill(id, (now - ev.ton) / Math.max(.001, ev.toff - ev.ton)));
       // rest = the pause before the next pass; that pass is queued half a second ahead so its sound starts on time
       const more = S.loop === -1 || passes < S.loop;
       if (rest.queued && now >= rest.to) rest.queued = false;
       if (!rest.queued && more) {
         rest.from = passEnd; rest.to = passEnd + S.loopGap;
-        if (now > rest.to - 0.5) { rest.to = Math.max(rest.to, now + .05); rest.queued = true; passes++; passEnd = scheduleLoop(rest.to); }
+        if (ac.currentTime > rest.to - 0.8) { rest.to = Math.max(rest.to, ac.currentTime + .05); rest.queued = true; passes++; passEnd = scheduleLoop(rest.to); }
       } else if (!rest.queued && !queue.length && now > passEnd) { stop(); M().ended?.(); return; }
       showRest((rest.queued || more) && S.loopGap > 0 && now >= rest.from ? rest.to - now : 0);
       raf = requestAnimationFrame(tick);
@@ -791,7 +864,7 @@ Time=6/8
       $("restTxt").textContent = `Chuẩn bị lượt ${next}${S.loop > 1 ? "/" + S.loop : ""}`; $("restN").textContent = Math.ceil(left);
       if (el.hidden) { resetMarks(); const g = measureEls[S.range ? S.range.from : 0]; if (g) scrollIntoViewIfNeeded(g); }
     }
-    el.hidden = !on;
+    if (el.hidden === on) el.hidden = !on;
   }
   const hooks = {}; // practice mode listens here
   function setPlayBtn(on) { M().playState?.(on); hooks.state?.(on); const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
@@ -801,9 +874,9 @@ Time=6/8
     if (r.top < d.top + 40 || r.bottom > d.bottom - 40) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function stop() {
-    playing = false; runId++; cancelAnimationFrame(raf); setPlayBtn(false); showRest(0); queue = []; voices = [];
-    lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); clearProg(); active = new Map();
-    if (ac) { ac.close(); ac = null; }
+    if (!playing) { voices = []; queue = []; return; }
+    playing = false; runId++; cancelAnimationFrame(raf); clearInterval(feedT); setPlayBtn(false); showRest(0); queue = []; voices = [];
+    lit.forEach(id => byId(id)?.classList.remove("playing")); lit.clear(); clearProg(); active = new Map(); hush();
   }
   $("btnPlay").onclick = () => playing ? stop() : play();
   document.addEventListener("keydown", e => {

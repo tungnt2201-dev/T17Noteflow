@@ -40,6 +40,16 @@ Count-in, metronome, speed, loop, large score, fingering, options per song: trie
 | Real camera, share, print on Android | not tried; no real device here |
 | Local build scripts | `scripts/build-apk.sh`, `scripts/build-exe.sh`, `scripts/build-web.mjs` |
 
+## 2.1.0, after the first use on a real phone
+Tung ran 2.0.0 on a phone and reported stalls while playing, an unwanted note keypad and hard to see controls.
+| Item | State |
+|---|---|
+| Playback stalls | reproduced with a 29-bar song in Chromium slowed down 6 times: Play blocked 1308 ms and 32 long tasks in 12 s before, 8 ms and 3 after. **Not yet confirmed on the phone** |
+| Playback goes on after the sound device stops | tried in Chromium by suspending and by killing the audio context |
+| Plain text keyboard, row of characters | tried in Chromium at keyboard-open sizes |
+| The signed APK | on an Android 10 emulator: update over 2.0.0, type on the system keyboard, insert a character from the row, play. Chromium 66, 74 and 83: draw, type, play |
+| Clearer controls | looked at in light and dark, portrait and landscape |
+
 ## Known limits
 - One line of music in treble clef. Chords keep the top note.
 - Photos: sharpness and flat paper matter most. See the numbers per kind of photo.

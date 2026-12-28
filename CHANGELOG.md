@@ -2,6 +2,14 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.1.0 (2026-12-28)
+- Playback no longer stalls on phones. Every different note of a song is worked out once in the background and then played like a short recording, instead of building some twenty audio nodes per note while playing. The song is prepared before Play is pressed, and notes are handed over up to 8 seconds ahead.
+- When Android stops the sound, playback resumes by itself, if needed with a new audio device, from the same bar.
+- Android editor: the note keypad is gone. Text is typed on the keyboard of the phone, with one row of characters (| - ~ _ ( ) ...) above it. The player hides while the keyboard is open.
+- Build for Android: every file of the app keeps its helper names to itself. Before, two files could pick the same short name and the score would not be drawn; a test now covers this.
+- A small phone with the keyboard open no longer switches to the layout for a phone lying down.
+- Clearer controls on phones and tablets, light and dark: outlined buttons, stronger colours, the current area marked in the bottom bar. In dark mode it was not visible that the metronome was on.
+
 ## 2.0.0 (2026-12-28)
 **Scan to Score**: from a picture of printed music to a song you can edit, hear and practise. Offline on Windows and Android.
 - New areas: Thư viện, Soạn, Scan, Luyện tập, Cài đặt. The editor and all its functions are as before. Library, Scan and Practice also in English.
