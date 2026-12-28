@@ -34,6 +34,8 @@ Android 10 emulator (x86_64, software emulation, WebView 74, GPU raster of the W
 | Pick a PDF of 3 pages | thumbnails, page choice, 3 pages added |
 | Take a photo | the camera app of the emulator closed itself, first because our app listed no permission (fixed), then because the emulator has no usable camera. With a small stand-in camera app that returns a real 48 megapixel photo (6048 x 8064) the photo arrives in the scan |
 
-Not checked there: reading that photo to the end, sharing, printing, sound. Times on this emulator say nothing about phones.
+The steps for the PNG, the Back button and the PDF were run with a build made shortly before the final one. The final APK (`release/T17NoteFlowStudio-AltoSax.apk`) was then installed over it, started, took the 48 megapixel photo, found the paper and read all 10 staves: 64 bars, 167 notes and rests, the same counts as on the computer.
+
+Not checked there: sharing, printing, sound. Times on this emulator say nothing about phones.
 
 **No real phone or tablet was available. Everything above is an emulator or a desktop build of the browser engine.**
