@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "vn.t17.noteflowstudio",
-  "version": "1.6.0",
+  "version": "2.1.0",
   "defaultMode": "window",
   "port": 0,
   "documentRoot": "/resources/",
@@ -10,7 +10,7 @@
   "enableNativeAPI": true,
   "tokenSecurity": "one-time",
   "logging": { "enabled": false, "writeToLogFile": false },
-  "nativeAllowList": ["app.*", "os.showSaveDialog", "os.showOpenDialog", "os.open", "filesystem.readFile", "filesystem.writeFile", "filesystem.writeBinaryFile", "storage.*", "window.*", "events.*"],
+  "nativeAllowList": ["app.*", "os.showSaveDialog", "os.showOpenDialog", "os.open", "os.getPath", "filesystem.createDirectory", "filesystem.readDirectory", "filesystem.readBinaryFile", "filesystem.remove", "filesystem.readFile", "filesystem.writeFile", "filesystem.writeBinaryFile", "storage.*", "window.*", "events.*"],
   "globalVariables": {},
   "modes": {
     "window": {

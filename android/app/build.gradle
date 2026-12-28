@@ -1,0 +1,44 @@
+plugins { id "com.android.application" version "8.13.0" }
+
+def appVersion = file("../../VERSION").text.trim()
+def v = appVersion.tokenize(".")*.toInteger()
+
+android {
+    namespace "vn.t17.noteflow"
+    compileSdk 36
+    defaultConfig {
+        applicationId "vn.t17.noteflow"
+        minSdk 26
+        targetSdk 36
+        versionCode v[0] * 10000 + v[1] * 100 + v[2]
+        versionName appVersion
+    }
+    // An update only installs over the old version when it is signed with the same key.
+    // The key is private and not in this repository, see README.
+    signingConfigs {
+        release {
+            if (System.getenv("NOTEFLOW_KEYSTORE")) {
+                storeFile file(System.getenv("NOTEFLOW_KEYSTORE"))
+                storePassword System.getenv("NOTEFLOW_KEYSTORE_PASSWORD")
+                keyAlias "noteflow"
+                keyPassword System.getenv("NOTEFLOW_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig System.getenv("NOTEFLOW_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true; checkReleaseBuilds true }
+}
+
+// the web app in /app is the single source of the interface
+def webAssets = tasks.register("webAssets", Sync) {
+    from "../../dist/web-android" // written by scripts/build-web.mjs
+    into layout.buildDirectory.dir("web/www")
+    doFirst { if (!file("../../dist/web-android/index.html").exists()) throw new GradleException("Run scripts/build-apk.sh, it prepares dist/web-android first") }
+}
+android.sourceSets.main.assets.srcDir layout.buildDirectory.dir("web")
+tasks.named("preBuild") { dependsOn webAssets }

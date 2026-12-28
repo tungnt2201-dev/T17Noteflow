@@ -58,7 +58,7 @@
   }
 
   // ---------- tokenizer ----------
-  const HEADER_RE = /^\s*(key|time|title|composer|tempo|clef|subtitle|lyricist|arranger|instrument|pitch)\s*=\s*(.*)$/i;
+  const HEADER_RE = /^\s*(key|time|title|composer|tempo|clef|subtitle|lyricist|arranger|instrument|pitch|range)\s*=\s*(.*)$/i;
 
   function tokenize(text) {
     const meta = {}, tokens = [];
@@ -85,7 +85,7 @@
     if (s.endsWith("~")) { tie = true; s = s.slice(0, -1); }
     // articulation / ornament suffixes: B4. B4> B4^ B4= B4fer B4tr B4gl B4/ B4\ B4^/
     let art = null;
-    const sm = s.match(/(?<=[\dA-Za-z])((?:\^\/|\.|>|\^|=|fer|tr|gl|\/|\\)+)$/);
+    const at = s.match(/([\dA-Za-z])((?:\^\/|\.|>|\^|=|fer|tr|gl|\/|\\)+)$/), sm = at && { index: at.index + 1, 1: at[2] }; // no look-behind: old web engines do not know it
     if (sm && sm.index > 0 && !/^\d+(?:[.,]\d+)?$/.test(s.slice(0, sm.index)) || (sm && /[A-Ga-g](?:##|bb|#|b|x|n)?\d$/.test(s.slice(0, sm.index)))) {
       art = {};
       for (const k of sm[1].match(/\^\/|\.|>|\^|=|fer|tr|gl|\/|\\/g)) art[ART_KEYS[k]] = true;
@@ -112,20 +112,20 @@
     const cap = time.beats * 4 / time.unit;
     const tempo = meta.tempo ? parseInt(meta.tempo, 10) : null;
     const clef = /^(bass|f|khóa fa)$/i.test(meta.clef || "") ? "bass" : "treble";
-    const instr = parseInstrument(meta.instrument, meta.pitch);
+    const instr = parseInstrument(meta.instrument, meta.pitch, meta.range, warnings);
     let keyW = key;
     if (instr && instr.concert) { keyW = transposeKey(key, warnings); }
 
     // 1) source bars
     const newBar = () => ({ events: [], end: null, style: null, breakAfter: false, marks: [], endMarks: [], repeatStart: false, repeatEnd: 0, volta: null });
     const bars = []; let cur = newBar();
-    let groupId = 0, voltaNow = null, pendingDirs = [], lastEv = null;
+    let capNow = cap, groupId = 0, voltaNow = null, pendingDirs = [], lastEv = null;
     const closeBar = (tok, style) => {
       if (cur.events.length) {
         cur.end = tok ? tok.end : null; cur.style = style; cur.volta = voltaNow; bars.push(cur);
         if (cur.repeatEnd || style === "light-light") voltaNow = null;
-      }
-      cur = newBar();
+        cur = newBar();
+      } else { const { key, time } = cur; cur = newBar(); cur.key = key; cur.time = time; } // "@key=G |" still counts for the next bar
     };
     const slurStack = []; let pendingSlur = 0, lastNote = null;
     const closeSlurs = n => {
@@ -140,7 +140,7 @@
       let tok = tokens[ti];
       if (tok.t === "|") { closeBar(tok, null); continue; }
       if (tok.t === "||") { closeBar(tok, "light-light"); continue; }
-      if (tok.t === "|:") { const keep = cur.events.length ? null : cur; closeBar(tok, null); voltaNow = null; if (keep) { cur.marks = keep.marks; cur.endMarks = keep.endMarks; } cur.repeatStart = true; continue; }
+      if (tok.t === "|:") { const keep = cur.events.length ? null : cur; closeBar(tok, null); voltaNow = null; if (keep) { cur.marks = keep.marks; cur.endMarks = keep.endMarks; cur.key = keep.key; cur.time = keep.time; } cur.repeatStart = true; continue; }
       let rm = tok.t.match(/^:\|(?:x(\d+))?$/);
       if (rm) {
         const n = rm[1] ? +rm[1] : 2, tgt = cur.events.length ? cur : bars[bars.length - 1];
@@ -153,7 +153,7 @@
         const n = +tok.t.split("*")[1];
         if (cur.events.length) closeBar(tok, null);
         for (let k = 0; k < n; k++) {
-          cur.events.push({ kind: "rest", dur: cap, group: null, src: [tok.start, tok.end], raw: tok.t });
+          cur.events.push({ kind: "rest", dur: capNow, group: null, src: [tok.start, tok.end], raw: tok.t });
           closeBar(tok, null);
         }
         continue;
@@ -179,6 +179,14 @@
         }
         else if (name === "rit") pendingDirs.push({ k: "words", v: "rit.", italic: true });
         else if (name === "atempo") pendingDirs.push({ k: "words", v: "a tempo", italic: true });
+        else if ((dm = tok.t.match(/^@(key|time)=(.+)$/i))) { // new key / time signature from this bar on
+          const what = dm[1].toLowerCase();
+          if (cur.events.length) warnings.push(`"${tok.t}" phải đứng đầu ô nhịp nên bị bỏ qua`);
+          else try {
+            cur[what] = what === "key" ? parseKey(dm[2]) : parseTime(dm[2]);
+            if (what === "time") capNow = cur.time.beats * 4 / cur.time.unit;
+          } catch (e) { warnings.push(e.message); }
+        }
         else if (name === "segno") cur.marks.push({ k: "segno" });
         else if (name === "coda") cur.marks.push({ k: "coda" });
         else if (name === "fine") endMark({ k: "fine" });
@@ -209,12 +217,15 @@
       }
       if (!tok.t) { closeSlurs(slurClose); continue; }
       // `_` joins notes into a tuplet (bracket + number); `-` joins them under one beam
-      const isTuplet = /_(?=\d|[A-Ga-gRr])/.test(tok.t);
-      const parts = tok.t.split(isTuplet ? /[-_](?=\d|[A-Ga-gRr])/ : /-(?=\d|[A-Ga-gRr])/).filter(Boolean);
+      const isTuplet = /_(?=\(*(?:\d|[A-Ga-gRr]))/.test(tok.t);
+      const parts = tok.t.split(isTuplet ? /[-_](?=\(*(?:\d|[A-Ga-gRr]))/ : /-(?=\(*(?:\d|[A-Ga-gRr]))/).filter(Boolean);
       const gid = parts.length > 1 ? ++groupId : null;
       const n = parts.length, normal = TUPLET_NORMAL[n];
       if (isTuplet && !normal) throw new Error(`Nhóm "${tok.t}" có ${n} nốt, chỉ hỗ trợ nhóm 2 đến 9 nốt nối bằng _`);
-      parts.forEach((p, pi) => {
+      parts.forEach((part, pi) => {
+        // a slur may also begin or end inside the group: 0.5C5_(0.5D5_0.5E5 F5)
+        const [, open, p, close] = part.match(/^(\(*)(.*?)(\)*)$/);
+        pendingSlur += open.length;
         const ev = parseEvent(p);
         if (!(ev.dur > 0)) throw new Error(`Trường độ không hợp lệ: "${p}"`);
         ev.group = gid; ev.src = [tok.start, tok.end]; ev.raw = p;
@@ -233,6 +244,7 @@
         if (pendingDirs.length) { ev.dirsBefore = pendingDirs; pendingDirs = []; }
         lastEv = ev;
         cur.events.push(ev);
+        closeSlurs(close.length);
       });
       closeSlurs(slurClose);
     }
@@ -243,7 +255,18 @@
 
     // 2) fit bars to the time signature (pickup, overflow split with ties)
     const measures = [];
+    let keyNow = key, timeNow = time, barCap = cap;
     bars.forEach((bar, bi) => {
+      const keyChange = !!bar.key && bar.key.fifths !== keyNow.fifths, timeChange = !!bar.time && (bar.time.beats !== timeNow.beats || bar.time.unit !== timeNow.unit);
+      if (bar.key) keyNow = bar.key;
+      if (bar.time) { timeNow = bar.time; barCap = timeNow.beats * 4 / timeNow.unit; }
+      const from = measures.length;
+      fitBar(bar, bi, barCap, timeNow);
+      for (let k = from; k < measures.length; k++) { measures[k].key = keyNow; measures[k].time = timeNow; measures[k].cap = barCap; }
+      if (keyChange && measures[from]) measures[from].keyChange = true;
+      if (timeChange && measures[from]) measures[from].timeChange = true;
+    });
+    function fitBar(bar, bi, cap, time) {
       const total = bar.events.reduce((a, e) => a + e.dur, 0);
       if (eq(total, cap) || total < cap) {
         if (total < cap - 1e-6) {
@@ -281,7 +304,7 @@
       for (let k = firstIdx; k < measures.length; k++) measures[k].volta = bar.volta;
       measures[firstIdx].repeatStart = bar.repeatStart; measures[firstIdx].marks = bar.marks;
       last.repeatEnd = bar.repeatEnd; last.endMarks = bar.endMarks;
-    });
+    }
 
     // 3) ties between consecutive notes (tie flag -> tieIn on next note of same pitch)
     const flat = measures.flatMap(m => m.events);
@@ -297,7 +320,7 @@
     let carryAlter = null;
     measures.forEach((m, mi) => {
       const state = {}; // `${step}${oct}` -> alter in force
-      const kAlt = (s) => key.alters[s];
+      const kAlt = (s) => m.key.alters[s], cap = m.cap;
       const pieces = [];
       let off = 0;
       for (const e of m.events) {
@@ -335,13 +358,18 @@
       }
       // whole-measure rest
       if (pieces.length === 1 && pieces[0].kind === "rest" && eq(pieces[0].dur, cap) && !m.pickup) pieces[0].measureRest = true;
-      assignBeams(pieces, time, cap, opts.autoBeam !== false);
+      assignBeams(pieces, m.time, cap, opts.autoBeam !== false);
       m.pieces = pieces;
     });
     // 5) instrument: concert pitch -> written pitch (alto sax = major 6th up), range check, glissando links
     let keyOut = key;
     if (instr) {
-      if (instr.concert) { keyOut = keyW; applyTranspose(measures, keyW); }
+      if (instr.concert) {
+        keyOut = keyW;
+        const written = new Map([[key, keyW]]); // the same concert key always gets the same written key
+        for (const m of measures) { if (!written.has(m.key)) written.set(m.key, transposeKey(m.key, warnings)); m.key = written.get(m.key); }
+        applyTranspose(measures);
+      }
       const bad = new Set();
       for (const m of measures) for (const p of m.pieces) if (p.kind === "note" && !p.grace) {
         const md = midiOf(p.step, p.alter || 0, p.octave);
@@ -357,11 +385,20 @@
   // ---------- instrument / transposition ----------
   const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, LETTERS = "CDEFGAB";
   const midiOf = (step, alter, oct) => 12 * (oct + 1) + BASE[step] + alter;
-  function parseInstrument(name, pitch) {
+  // written range of the alto sax, lowest and highest MIDI note on the page
+  const SAX_RANGES = {
+    standard: { low: 58, high: 90, text: "Sib3 đến Fa#6" },
+    "no-high-f#": { low: 58, high: 89, text: "Sib3 đến Fa6, kèn không có phím Fa# cao" },
+    altissimo: { low: 58, high: 96, text: "Sib3 đến Đô7, gồm altissimo" }
+  };
+  function parseInstrument(name, pitch, range, warnings) {
     if (!name) return null;
     if (!/^(alto|asax|sax alto|alto sax|alto saxophone|saxophone alto|sax)$/i.test(name.trim()))
       throw new Error(`Instrument="${name}" chưa hỗ trợ (hiện có: alto sax)`);
-    return { name: "alto sax", semis: -9, dia: -5, low: 58, high: 94, rangeText: "Sib3 đến Fa#6 viết, altissimo tới khoảng La6",
+    const id = (range || "standard").trim().toLowerCase(), R = SAX_RANGES[id];
+    if (!R && warnings) warnings.push(`Range="${range}" chưa hỗ trợ (hiện có: ${Object.keys(SAX_RANGES).join(", ")})`);
+    const { low, high, text } = R || SAX_RANGES.standard;
+    return { name: "alto sax", semis: -9, dia: -5, low, high, rangeText: text,
       concert: /^(concert|c|âm thật|thực)$/i.test((pitch || "").trim()) };
   }
   function keyFromFifths(f, mode) {
@@ -371,15 +408,18 @@
   }
   function transposeKey(key, warnings) {
     let f = key.fifths + 3;
-    if (f > 7) { f -= 12; warnings.push(`Giọng ${key.label} khi chuyển lên cho alto sax thành giọng có quá nhiều dấu hóa, đã đổi sang tên đồng âm`); }
-    return keyFromFifths(f, key.mode);
+    const respelled = f > 7;
+    if (respelled) { f -= 12; warnings.push(`Giọng ${key.label} khi chuyển lên cho alto sax thành giọng có quá nhiều dấu hóa, đã đổi sang tên đồng âm`); }
+    const k = keyFromFifths(f, key.mode);
+    k.letters = respelled ? 6 : 5; // letters up from concert to written: a sixth, or a (diminished) seventh when the key is respelled with flats
+    return k;
   }
-  function applyTranspose(measures, newKey) {
+  function applyTranspose(measures) {
     for (const m of measures) {
-      const state = {};
+      const state = {}, newKey = m.key;
       for (const p of m.pieces) {
         if (p.kind !== "note") continue;
-        const idx = LETTERS.indexOf(p.step), ni = (idx + 5) % 7, no = p.octave + Math.floor((idx + 5) / 7);
+        const idx = LETTERS.indexOf(p.step), up = newKey.letters, ni = (idx + up) % 7, no = p.octave + Math.floor((idx + up) / 7);
         const target = midiOf(p.step, p.alter || 0, p.octave) + 9;
         const na = target - midiOf(LETTERS[ni], 0, no);
         p.step = LETTERS[ni]; p.octave = no; p.alter = na; delete p.acc;
@@ -573,6 +613,10 @@
         x.push(clef === "bass" ? "<clef><sign>F</sign><line>4</line></clef>" : "<clef><sign>G</sign><line>2</line></clef>");
         if (score.instr) x.push(`<transpose><diatonic>${score.instr.dia}</diatonic><chromatic>${score.instr.semis}</chromatic></transpose>`);
         x.push("</attributes>");
+      } else if (m.keyChange || m.timeChange) {
+        x.push(`<attributes>${m.keyChange ? `<key><fifths>${m.key.fifths}</fifths><mode>${m.key.mode}</mode></key>` : ""}${m.timeChange ? `<time><beats>${m.time.beats}</beats><beat-type>${m.time.unit}</beat-type></time>` : ""}</attributes>`);
+      }
+      if (i === 0) {
         if (tempo) x.push(`<direction placement="above"><direction-type><metronome parentheses="no"><beat-unit>quarter</beat-unit><per-minute>${tempo}</per-minute></metronome></direction-type><sound tempo="${tempo}"/></direction>`);
       }
       (m.marks || []).forEach(mk => x.push(markXML(mk.k, mk)));
@@ -621,8 +665,8 @@
     return x.join("\n");
   }
 
-  const VERSION = "1.6.0";
-  const api = { version: VERSION, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, tokenize, playOrder, midiOf };
+  const VERSION = "2.1.0";
+  const api = { version: VERSION, SAX_RANGES, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, keyFromFifths, tokenize, playOrder, midiOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NoteFlowCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

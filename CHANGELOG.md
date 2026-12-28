@@ -2,6 +2,45 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.1.0 (2026-12-28)
+- Playback no longer stalls on phones. Every different note of a song is worked out once in the background and then played like a short recording, instead of building some twenty audio nodes per note while playing. The song is prepared before Play is pressed, and notes are handed over up to 8 seconds ahead.
+- When Android stops the sound, playback resumes by itself, if needed with a new audio device, from the same bar.
+- Android editor: the note keypad is gone. Text is typed on the keyboard of the phone, with one row of characters (| - ~ _ ( ) ...) above it. The player hides while the keyboard is open.
+- Build for Android: every file of the app keeps its helper names to itself. Before, two files could pick the same short name and the score would not be drawn; a test now covers this.
+- A small phone with the keyboard open no longer switches to the layout for a phone lying down.
+- Clearer controls on phones and tablets, light and dark: outlined buttons, stronger colours, the current area marked in the bottom bar. In dark mode it was not visible that the metronome was on.
+
+## 2.0.0 (2026-12-28)
+**Scan to Score**: from a picture of printed music to a song you can edit, hear and practise. Offline on Windows and Android.
+- New areas: Thư viện, Soạn, Scan, Luyện tập, Cài đặt. The editor and all its functions are as before. Library, Scan and Practice also in English.
+- Input: camera, JPG / PNG / WEBP (several at once), PDF (choose pages), MusicXML and MXL. Pages can be reordered, turned, cropped, replaced, straightened by four corners and read again one by one. The original picture is never changed.
+- "T17 Classic OMR", a built-in reader for one line of music in treble clef. Doubtful notes are marked, nothing is invented to fill a bar.
+- Large photos (48 megapixels) are opened with much less memory.
+- Optional reader, installed from a `.t17model` file in Settings, clearly better on photos. Its SHA-256 is checked before use.
+- Review: picture, symbols and score side by side, linked, with the list of places to check. Corrections are kept when a page is read again.
+- The app asks whether the source is written for alto sax or in concert pitch, so nothing is transposed twice.
+- Practice: count-in, metronome, speed, loop, large score, fingering of the current note, settings remembered per song.
+- Export adds MXL and the project file `.t17score` (pictures, notes and corrections).
+- Android 8 or later (was 7), targets API 36, no system permission asked for. Works with WebViews from 2018 on.
+- Windows: settings of the new areas are kept in a file next to the user's data.
+- Google Fonts link removed: the page no longer asks the network for anything.
+- New file names: `T17NoteFlowStudio.exe`, `T17NoteFlowStudio-AltoSax.apk`. The Android package and signing key are the same, so it installs over 1.8.0.
+
+## 1.8.0 (2026-12-24)
+- Android app (`NoteFlowStudio.apk`, Android 7 and later, phones and tablets, portrait and landscape). It is offline, asks for no permissions and keeps clear of the status and navigation bars.
+- Touch layout (`mobile.js`, `mobile.css`): the score is reflowed to the screen width, with paper pages as a second view; exports and printing always use the paper layout.
+- While playing, the score glides so that the current line stays near the top. Scrolling by hand pauses this; it resumes after a few seconds or with "Về chỗ đang phát". Turning the device keeps playing.
+- Tap a bar to play from it, hold it for start / end of the loop, line break and "Sửa ô nhịp này". Pause and resume.
+- Note keypad with automatic barlines, and forms for title, key, time, tempo and instrument.
+- The desktop layout is unchanged, `release/NoteFlowStudio.exe` is still 1.7.0.
+
+## 1.7.0 (2026-12-22)
+- Ctrl + mouse wheel (or a trackpad pinch) zooms only the score, around the pointer. The rest of the window keeps its size. Zooming in past the window width now works, with scrolling.
+- The left panel can be made wider or narrower by dragging its right edge; double-click restores the default width.
+- Font and size (10-40) of the text editor.
+- "Nghỉ giữa mỗi lần lặp": rest of 0-60 seconds before each repeat, with a countdown on the score.
+- Undo / Redo buttons (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) for the last 100 edits, including line breaks set by clicking a bar and opening another song.
+
 ## 1.6.0 (2026-12-22)
 - "Cỡ chữ dưới nốt": size of the labels under the notes, 60-230% of the default; it follows the staff size. Tempo, directions, endings and bar numbers keep their own size.
 - "Cỡ chữ tên bài": size of the song title, 6-60 pt on paper. A title too long for the page is shrunk to fit one line, and the size used is shown.

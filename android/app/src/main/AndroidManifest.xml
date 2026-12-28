@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No system permissions: the app is offline, only touches files the user picks, and lets the camera app of the device take photos. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Grants nothing. Android's own Camera2 app crashes when the app that asks for a photo has no permission in its list. -->
+    <permission android:name="${applicationId}.NONE" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.NONE" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/no_backup"
+        android:dataExtractionRules="@xml/data_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/App"
+        android:supportsRtl="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|layoutDirection|locale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

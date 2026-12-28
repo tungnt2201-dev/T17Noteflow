@@ -1,0 +1,73 @@
+{
+ "Bài 1 — D major cơ bản": {
+  "text": "Title=Bài 1 — D major cơ bản\nComposer=T17\nTempo=80\nKey=D major\nTime=4/4\n\n| 0.5D4 E4 F4 G4 |\n| A4 B4 C5 D5 |\n| 2Rq 2Rh |\n| 0.5E4-0.5F4-0.5G4-0.5A4 B4 C5 D5 |",
+  "warnings": [
+   "Ô nhịp 4 có 5 phách (nhịp 4/4 cần 4) → đã tự chia ô nhịp và nối bằng dấu nối"
+  ],
+  "bars": 5,
+  "sha": "5ecd118bdf94bb0e079a45a5298b57db2b88eaaadac6fe29732fd5c1a8378f2c"
+ },
+ "Bài 2 — dấu hóa bất thường": {
+  "text": "Title=Bài 2 — Dấu hóa bất thường\nComposer=T17\nTempo=72\nKey=D major\nTime=4/4\n\n| D4 E4 F4 G4 |\n| Bb4 Bn4 C5 C#5 |\n| 1.5R 0.5E4 2Rest |\n| F4 Fn4 F#4 G4 | //\n| 0.5A4 0.5G#4 0.5A4 0.5B4 C5 Cn5 |\n| 3D5~ 0.5D5 0.5Rs |\n| 4D5 |",
+  "warnings": [],
+  "bars": 7,
+  "sha": "9ce6f3b898bcbd0cba290f86a56f339a022816dccad592b921baa6175c637b9c"
+ },
+ "Bài 3 — Valse 3/4": {
+  "text": "Title=Bài 3 — Valse nhỏ\nSubtitle=Luyện nhịp 3/4\nComposer=T17\nTempo=132\nKey=F major\nTime=3/4\n\n| A4 Bb4 C5 | D5 C5 Bb4 | 2A4 R | 0.5A4-0.5Bb4-0.5C5 1.5D5 |\n| 2E5 F5 | 0.5G5 0.5F5 0.5E5 0.5D5 C5 | 2Bb4 A4 | 3G4 |\n| C5 0.5D5 0.5E5 F5 | 2G5 F5 | 0.25E5 0.25F5 0.5E5 D5 C5 | 3F5 |",
+  "warnings": [],
+  "bars": 12,
+  "sha": "a227b62099398d2a95c63a272cff1f1293a52c6d1eecba58b2939d6c7dc8e076"
+ },
+ "Bài 4 — Gam D major 6/8": {
+  "text": "Title=Bài 4 — Gam Rê trưởng\nSubtitle=Nhịp 6/8, nối đuôi tự động theo phách\nTempo=96\nKey=D major\nTime=6/8\n\n| 0.5D4 0.5E4 0.5F4 0.5G4 0.5A4 0.5B4 | 0.5C5 0.5D5 0.5E5 0.5F5 0.5E5 0.5D5 |\n| 0.5C5 0.5B4 0.5A4 0.5G4 0.5F4 0.5E4 | 1.5D4 1.5R |\n| 0.75F4 0.25G4 0.5A4 1.5D5 | 1A5 0.5F5 1.5D5 | 1E5 0.5C5 1A4 0.5G4 | 3D4 |",
+  "warnings": [],
+  "bars": 8,
+  "sha": "d1458f3bd940455c5d3aa485a741717ff5453464a54789ed88cf5fcd28967986"
+ },
+ "alto written": {
+  "text": "Instrument=alto sax\nKey=G major\nTime=4/4\n| A4 B4 C5 D5 | 0.5C5 0.5B4 A4 2G4 |",
+  "warnings": [],
+  "bars": 2,
+  "sha": "7118f52026241232fb81a7c5bcc3efa8ce34d3aa4e4ba8c356f70afde9c7acd7"
+ },
+ "alto concert": {
+  "text": "Instrument=alto sax\nPitch=concert\nKey=C major\nTime=4/4\n| C4 Eb4 F#4 G4 | Bb4 Bn4 2C5 |",
+  "warnings": [],
+  "bars": 2,
+  "sha": "d5133eda67f111e9f0039913dac8537717bf431dd742b76a5affd548203123e2"
+ },
+ "slur tuplet": {
+  "text": "Key=F major\nTime=4/4\n| (A4 B4 C5) D5 | b4_c4_d4 0.5G4_0.5A4_0.5B4 R | 2E4~ 2E4 |",
+  "warnings": [],
+  "bars": 3,
+  "sha": "836c27db070bba1a8def1c7d22d551b3de3c42ae38a93ca50b46c08c091aa487"
+ },
+ "repeats": {
+  "text": "Time=2/4\n|: C4 D4 | [1 E4 F4 :| [2 2G4 || @segno A4 B4 | R*2 | % | 2C5 @fine |",
+  "warnings": [],
+  "bars": 8,
+  "sha": "9503584122384c9010319b973b7ef698edd92c5462ca534a92a4b7a24c6b6fbe"
+ },
+ "expression": {
+  "text": "@mf B4. B4> B4^ B4= | B4fer Rqfer B4tr {A4}B4 | @cresc( B4/ B4\\ B4^/ C5 @) | B4gl C5 ' @text \"growl\" 2D5 |",
+  "warnings": [],
+  "bars": 4,
+  "sha": "795c5fb4d59746f4cce805c5440199248a3a94326b101574082812dae697fe6e"
+ },
+ "overflow": {
+  "text": "Time=3/4\n| 2C4 2D4 | E4 | F4 G4 A4 |",
+  "warnings": [
+   "Ô nhịp 1 có 4 phách (nhịp 3/4 cần 3) → đã tự chia ô nhịp và nối bằng dấu nối",
+   "Ô nhịp 2 thiếu 2 phách"
+  ],
+  "bars": 4,
+  "sha": "02a3c5609c7bbac8c28a51a84238d90cb3d90ce1f2a4aa463d6f9c60ccb78b8f"
+ },
+ "bass": {
+  "text": "Clef=bass\nKey=E minor\nTime=C|\n| 2E3 2F3 | 4G3 |",
+  "warnings": [],
+  "bars": 2,
+  "sha": "afa9a16b1e2ca508b5a54b7212f900ada63101284f36622590c4cc3a62658e24"
+ }
+}

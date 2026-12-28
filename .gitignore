@@ -3,3 +3,8 @@ dist/
 node_modules/
 .storage/
 .tmp/
+.gradle/
+local.properties
+*.jks
+*.keystore
+__pycache__/

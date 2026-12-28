@@ -1,0 +1,13 @@
+{
+  "name": "t17-noteflow-studio",
+  "private": true,
+  "description": "Build and test tools. The app itself (app/) needs no packages.",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "web": "node scripts/build-web.mjs dist/web"
+  },
+  "devDependencies": {
+    "binaryen": "^134.0.0",
+    "esbuild": "0.25.12"
+  }
+}
