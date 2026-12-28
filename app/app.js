@@ -6,7 +6,7 @@
   // and sets window.NFMobile, whose hooks are called from here
   const MOBILE = document.documentElement.classList.contains("mobile");
   const M = () => window.NFMobile || {};
-  const APP_VERSION = "1.8.0";
+  const APP_VERSION = "2.0.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -1121,6 +1121,7 @@ Time=6/8
     await startEngine(url);
     if (NL) {
       try { const d = JSON.parse(await Neutralino.storage.getData("state")); Object.assign(S, d, { zoom: S.zoom }); applyState(); syncMode(); syncLabels(); resetHistory(); } catch (e) {}
+      await window.NFUI.loadPrefs();
       try { const l = JSON.parse(await Neutralino.storage.getData("lib")); if (Array.isArray(l) && l.length >= lib.length) { lib = l; libRender(); } } catch (e) {}
     }
     render();

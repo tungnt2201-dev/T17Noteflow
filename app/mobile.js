@@ -148,7 +148,7 @@ if (document.documentElement.classList.contains("mobile")) {
   act("save", "Lưu", async () => { closeSheet(); $("libSave").click(); });
   act("save", "Lưu thành…", () => { closeSheet(); $("libSaveAs").click(); });
   sheet("songs", "Bài của tôi", songActs, songs);
-  $("fileIn").accept = "text/plain,.txt,.nfl";
+  $("fileIn").accept = "text/plain,.txt,.nfl,.musicxml,.xml,.mxl,.t17score";
   function pick(sel, v) { $(sel).value = v; $(sel).dispatchEvent(new Event("change")); }
   function renderSongs() {
     const mine = A.lib.slice().sort((a, b) => b.ts - a.ts);
@@ -378,7 +378,7 @@ if (document.documentElement.classList.contains("mobile")) {
     const blob = data instanceof Blob ? data : new Blob([data]);
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   };
-  const MIME = { pdf: "application/pdf", svg: "image/svg+xml", png: "image/png", musicxml: "application/vnd.recordare.musicxml+xml", mid: "audio/midi", zip: "application/zip", txt: "text/plain" };
+  const MIME = { pdf: "application/pdf", svg: "image/svg+xml", png: "image/png", musicxml: "application/vnd.recordare.musicxml+xml", mxl: "application/vnd.recordare.musicxml", mid: "audio/midi", zip: "application/zip", txt: "text/plain" };
   let saving = null;
   async function saveNative(name, data) {
     const mime = MIME[name.split(".").pop().toLowerCase()] || "application/octet-stream", b64 = await toB64(data);

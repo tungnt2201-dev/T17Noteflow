@@ -218,13 +218,42 @@
     }
     return out;
   }
+  /* Faint staves at the blurred end of a photo: the clear ones show where the others must run and how they bend. Each place is only
+     accepted when the ink there shows five even lines along most of the width. */
+  function besideNeighbours(ink, staves) {
+    const { width: w, height: h } = ink, mid = l => l.slice().sort((a, b) => a - b)[l.length >> 1], cy = s => yAt(s, (s.left + s.right) / 2), wide = s => s.right - s.left;
+    const top = Math.max(0, ...staves.map(s => s.score)), W = mid(staves.map(wide)), good = staves.filter(s => wide(s) > W * .93 && s.score > top * .3); if (good.length < 3) return staves;
+    const line = f => { let n = 0, X = 0, Y = 0, XX = 0, XY = 0; for (const s of good) { const x = cy(s), y = f(s); n++; X += x; Y += y; XX += x * x; XY += x * y; } const k = (n * XY - X * Y) / Math.max(1, n * XX - X * X), m = (Y - k * X) / n; return y => m + k * y; };
+    const L = line(s => s.left), R = line(s => s.right), Z = line(s => sAt(s, (s.left + s.right) / 2)), out = staves.slice(), step = 24, pitch = mid(good.slice(1).map((s, i) => (cy(s) - cy(good[i])) / Z((cy(s) + cy(good[i])) / 2)).filter(v => v > 6)) || 12;
+    // the bend of a staff: how far it leaves the straight line between its ends
+    const bend = s => { const a = yAt(s, s.left), b = yAt(s, s.right); return t => yAt(s, s.left + t * wide(s)) - a - (b - a) * t; }, tilt = s => yAt(s, s.right) - yAt(s, s.left);
+    function look(y0, reach) {
+      const z = Z(y0), l = L(y0), r = R(y0), near = good.slice().sort((a, b) => Math.abs(cy(a) - y0) - Math.abs(cy(b) - y0)).slice(0, 2), b = bend(near[0]), n = Math.round((r - l) / step); if (!(z > 5) || n < 12 || y0 < 3 * z || y0 > h - 3 * z) return null;
+      const b2 = near[1] && cy(near[1]) !== cy(near[0]) ? bend(near[1]) : b, far = near[1] && cy(near[1]) !== cy(near[0]) ? (y0 - cy(near[0])) / (cy(near[0]) - cy(near[1])) : 0, B = t => b(t) + clamp(far, 0, 1.6) * (b(t) - b2(t)), T0 = tilt(near[0]) + (near[1] ? clamp(far, 0, 1.6) * (tilt(near[0]) - tilt(near[1])) : 0);
+      const span = Math.ceil(reach + 3 * z), cols = []; for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = l + t * (r - l), x0 = Math.round(x - step / 2), d = 1 / n, k = (B(Math.min(1, t + d)) - B(Math.max(0, t - d)) + T0 * 2 * d) / (2 * d * (r - l)), p = profile(ink, x0, x0 + step, k), res = new Float32Array(2 * span + 1), base = y0 + B(t) - B(.5); for (let o = -span; o <= span; o++) res[o + span] = clamp(Math.max(comb(p, base + o, z), comb(p, base + o, z * 1.04), comb(p, base + o, z * .96)), -.05, .14); cols.push({ t, x, x0, k, res, base }); }
+      let best = null; const at = (c, o) => { const i = Math.round(o) + span; return i >= 0 && i < c.res.length ? c.res[i] : -.05; };
+      for (let o = -reach; o <= reach; o += 1) for (let q = -1.6 * z; q <= 1.6 * z; q += z * .16) for (let u = -.3; u <= .31; u += .15) { let v = 0; for (const c of cols) v += at(c, o + (T0 + q) * (c.t - .5) + u * (B(c.t) - B(.5))); v = v / n - Math.abs(q) / z * .002; if (!best || v > best.v) best = { v, o, q, u }; }
+      const y = c => c.base + best.o + (T0 + best.q) * (c.t - .5) + best.u * (B(c.t) - B(.5)), v = c => at(c, y(c) - c.base); let a = 0, e = n - 1; while (a < n - 3 && (v(cols[a]) < .02 || v(cols[a + 1]) < .02)) a++; while (e > a + 3 && (v(cols[e]) < .02 || v(cols[e - 1]) < .02)) e--;
+      if (e > n * .85 || y0 < cy(good[good.length - 1])) e = n - 1; if (a < n * .06) a = 0; // blur at the edge of the picture, not the end of the staff
+      const part = cols.slice(a, e + 1), yes = part.filter(c => v(c) > .015).length / part.length; if (part.length < n * .6 || yes < .66 || best.v < .022) return null;
+      const st = refine(ink, part.map(c => ({ i: c.x0 / step, y: y(c), s: z, v: Math.max(.01, v(c)), k: c.k })), step); if (!st || st.score < near[0].score * .3 || part.some(c => y(c) < 2.2 * z || y(c) > h - 2.2 * z)) return null; st.left = Math.min(st.left, Math.max(0, a ? part[0].x : l)); st.right = Math.max(st.right, Math.min(w, e < n - 1 ? part[part.length - 1].x : r)); st.guided = true; return st;
+    }
+    const free = (st, skip) => !out.some(o => o !== skip && Math.abs(cy(o) - cy(st)) < 4.5 * Z(cy(st)));
+    for (const s of staves) { const y = yAt(s, (L(cy(s)) + R(cy(s))) / 2); if (wide(s) > (R(y) - L(y)) * .9) continue; // a piece of a staff
+      const mids = (s.left + s.right) / 2, st = look(cy(s) + (cy(good[0]) !== cy(s) ? 0 : 0), 3 * Z(cy(s))); if (st && wide(st) > wide(s) * 1.12 && Math.abs(yAt(st, mids) - cy(s)) < 1.2 * Z(cy(s)) && free(st, s)) out[out.indexOf(s)] = st; }
+    const sorted = () => out.sort((a, b) => cy(a) - cy(b));
+    for (let k = 0, l = sorted(); k + 1 < l.length && k < 40; k++) { const a = cy(l[k]), b = cy(l[k + 1]), d = pitch * Z((a + b) / 2); if (b - a > d * 1.6) { const st = look(a + (b - a) / Math.round((b - a) / d), d * .3); if (st && free(st)) { out.push(st); l = sorted(); } } }
+    for (const dir of [-1, 1]) for (let k = 0; k < 6; k++) { const l = sorted(), e = dir < 0 ? cy(l[0]) : cy(l[l.length - 1]), st = look(e + dir * pitch * Z(e), pitch * Z(e) * .3); if (!st || !free(st)) break; out.push(st); }
+    return sorted();
+  }
   /* The staff as a straight picture. map(u, v) leads from strip pixels back to the working page. */
-  function strip(ink, st) {
-    const { data: d, width: w, height: h } = ink, S = STRIP.space, H = STRIP.height, xs = [];
-    let x = st.left - STRIP.margin * sAt(st, st.left); const end = st.right + STRIP.margin * sAt(st, st.right);
+  function strip(ink, st, form = STRIP) {
+    const { data: d, width: w, height: h } = ink, S = form.space, H = form.height, xs = [];
+    let x = st.left - form.margin * sAt(st, st.left); const end = st.right + form.margin * sAt(st, st.right);
     while (x < end) { xs.push(x); x += sAt(st, x) / S; }
     const W = Math.ceil(xs.length / 16) * 16, out = new Float32Array(W * H), hist = new Uint32Array(256);
-    const cols = xs.map(x => { const s = sAt(st, x), k = (yAt(st, x + 12) - yAt(st, x - 12)) / 24; return [x, yAt(st, x), s / S, k]; });
+    // across the staff goes at right angles to the staff as a whole: on a bent page the lines rise and fall, the bar lines stay upright
+    const lean = (yAt(st, st.right) - yAt(st, st.left)) / Math.max(1, st.right - st.left), cols = xs.map(x => [x, yAt(st, x), sAt(st, x) / S, lean]);
     for (let u = 0; u < xs.length; u++) {
       const [cx, cy, z, k] = cols[u];
       for (let v = 0; v < H; v++) {
@@ -242,7 +271,7 @@
   /* From a picture to its strips. scale leads from working pixels to picture pixels. */
   function analyse(img, opt = {}) {
     const g = grayOf(img), m = opt.space ? { space: opt.space, strength: 1 } : staffSpace(g), f = SPACE / m.space;
-    if (!(m.strength > .25)) return { staves: [], space: m.space, strength: m.strength, scale: 1, ink: null };
+    if (!(m.strength > .04)) return { staves: [], space: m.space, strength: m.strength, scale: 1, ink: null };
     let ink = inkMap(resize(g, g.width * f, g.height * f), SPACE * 4), staves = findStaves(ink), scale = 1 / f;
     // seen at an angle, far staves are smaller than near ones: look again at other sizes and keep the best of all
     const top = Math.max(0, ...staves.map(t => t.score)), l = staves.filter(t => t.score > top * .5).map(t => sAt(t, (t.left + t.right) / 2)).sort((a, b) => a - b), bent = !opt.single && (m.strength < 1 || !l.length || l[l.length - 1] / l[0] > 1.09);
@@ -251,6 +280,8 @@
       for (const k of [K, .77]) { const i2 = inkMap(resize(g, g.width * f * k, g.height * f * k), SPACE * 4); for (const t of findStaves(i2)) all.push(at(t, K / k)); if (k === K) ink = i2; }
       staves = apart(all); scale = 1 / (f * K);
     }
+    if (m.strength <= .25) staves = staves.filter(t => t.score > .12 && t.right - t.left > 20 * sAt(t, t.left)); // little on the page speaks for music: only clear staves count
+    if (!opt.single) staves = besideNeighbours(ink, staves);
     return { ink, staves, space: m.space, strength: m.strength, scale };
   }
   return { SPACE, STRIP, grayOf, resize, inkMap, profile, comb, staffSpace, findStaves, strip, analyse, yAt, sAt, boxBlur };

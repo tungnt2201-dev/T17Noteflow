@@ -40,8 +40,8 @@
 .nf-home button:not(.nf-ib),.nf-dlg button,.nf-head button,.nf-tools button,.nf-prow button,.nf-pmore button{font-weight:500}
 .nf-libhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nf-libhead h2{margin:0 auto 0 0}
 .nf-libhead input{height:44px;border:1px solid var(--line);border-radius:9px;padding:0 12px;background:var(--panel);width:210px}
-.nf-libhead button,.nf-proj>[data-prac],.nf-home>button,.nf-tools>button:not(.nf-ib),.nf-head>button:not(.nf-ib),.nf-row button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
-.nf-set{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.nf-set>span{flex:1 1 300px}
+.nf-libhead button,.nf-proj>[data-prac],.nf-home>button,.nf-btns button,.nf-tools>button:not(.nf-ib),.nf-head>button:not(.nf-ib),.nf-row button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink)}
+.nf-btns{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}.nf-set{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.nf-set>span{flex:1 1 300px}
 .nf-lic{white-space:pre-wrap;font-size:12px;max-height:55vh;overflow:auto}
 button.main,.nf-head>button.main,.nf-libhead button.main{background:var(--hot);border-color:var(--hot);color:#fff}
 button.main:disabled{opacity:.5}
@@ -170,3 +170,5 @@ button.main:disabled{opacity:.5}
   .nf-tabs button{min-height:40px}.nf-tools{padding:3px 8px;flex-wrap:nowrap;overflow-x:auto}.nf-tools>*{flex:none}
 }
 .nf-calm *,.nf-calm *::before,.nf-calm *::after{transition:none!important;animation-duration:.01ms!important;box-shadow:none!important}
+/* flex gap is missing in web engines from before 2020 (compat.js sets the class) */
+.no-gap .nf-dlgbtns button+button,.no-gap .nf-libhead button+button,.no-gap .nf-row button+button,.no-gap .nf-btns button+button{margin-left:8px}.no-gap .nf-dlg fieldset input{margin-right:10px}.no-gap .nf-libhead input{margin:8px 0}

@@ -214,8 +214,18 @@
     });
     const good = opts.filter(o => o.p > .02).sort((a, b) => b.p - a.p).slice(0, 40); let best = null;
     for (const a of good) { if (has + a.d === cap && (!best || a.p > best.p)) best = { p: a.p, l: [a] }; for (const b of good) if (b.e !== a.e && has + a.d + b.d === cap && a.p * b.p > .02 && (!best || a.p * b.p > best.p)) best = { p: a.p * b.p, l: [a, b] }; }
+    // three equal notes too long for the bar are often a triplet printed without its number: only when just one place fits
+    if (has > cap && !(best && best.p > .3)) { const g = bareTriplets(ev, has - cap); if (g) { g.forEach((e, i) => { e.tuplet = { id: `m${(i / 3) | 0}`, actual: 3, normal: 2 }; if (!e.reasons.includes("tuplet")) e.reasons.push("tuplet"); }); return; } }
     if (!best) return;
     for (const c of best.l) { if (c.drop) ev.splice(ev.indexOf(c.e), 1); else { Object.assign(c.e, c.o); if (!c.e.reasons.includes("duration")) c.e.reasons.push("duration"); } }
+  }
+  function bareTriplets(ev, over) {
+    const l = ev.filter(e => !e.grace), fits = []; const unit = e => ticksOf(e.type);
+    for (let i = 0, at = 0; i < l.length; at += lengthOf(l[i]), i++) {
+      const u = unit(l[i]), n = over / u; if (u > 1680 || n !== Math.floor(n) || i + n * 3 > l.length || at % (2 * u)) continue; const g = l.slice(i, i + n * 3);
+      if (g.every(e => e.type === l[i].type && !e.dots && !e.tuplet && e.kind === "note")) fits.push(g);
+    }
+    return fits.length === 1 ? fits[0] : null;
   }
   /* Only a suggestion for the person: the metre most bars agree on. */
   function guessTime(M) {

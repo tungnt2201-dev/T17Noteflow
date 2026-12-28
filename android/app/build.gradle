@@ -36,9 +36,9 @@ android {
 
 // the web app in /app is the single source of the interface
 def webAssets = tasks.register("webAssets", Sync) {
-    from "../../app"
+    from "../../dist/web-android" // written by scripts/build-web.mjs
     into layout.buildDirectory.dir("web/www")
-    exclude "vendor/pdfjs/**" // Android draws PDF pages itself
+    doFirst { if (!file("../../dist/web-android/index.html").exists()) throw new GradleException("Run scripts/build-apk.sh, it prepares dist/web-android first") }
 }
 android.sourceSets.main.assets.srcDir layout.buildDirectory.dir("web")
 tasks.named("preBuild") { dependsOn webAssets }

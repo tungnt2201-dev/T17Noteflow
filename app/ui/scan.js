@@ -85,7 +85,7 @@
         const pg = list[i], no = P.pages.indexOf(pg) + 1; pg.status = "reading"; bar.set(i / list.length, t(`Trang ${no}: tìm khuông nhạc…`, `Page ${no}: finding the staves…`));
         try {
           const low = UI.lowMemory(), src = { getSource: sourceOf(pg), progress: p => { if (!bar.stopped && p.staves) bar.set((i + p.value) / list.length, t(`Trang ${no}: khuông ${p.staff}/${p.staves}`, `Page ${no}: staff ${p.staff} of ${p.staves}`)); } };
-          const r = (await UI.job({ op: "read", key: pg.id, job: pg.job, page: 0, lowMemory: low }, src)).page; pg.result = r; pg.readJob = JSON.stringify(pg.job); pg.status = r.staves.length ? "done" : "error"; pg.error = r.staves.length ? null : "no-staff"; if (r.staves.length) ok++;
+          const r = (await UI.job({ op: "read", key: pg.id, job: pg.job, page: 0, lowMemory: low, smart: UI.reader.on }, src)).page; pg.result = r; pg.readJob = JSON.stringify(pg.job); pg.status = r.staves.length ? "done" : "error"; pg.error = r.staves.length ? null : "no-staff"; if (r.staves.length) ok++;
           const v = await UI.job({ op: "view", key: pg.id, job: pg.job, kind: "straight", limit: low ? 1500 : MIDDLE }, src); forget(pg, "fix"); await UI.store.putBlob(srcKey(pg, "fix"), await UI.toBlob(v));
         } catch (e) { if (e.code === "AbortError") { pg.status = pg.result ? "done" : "new"; break; } console.warn(e); pg.status = "error"; pg.error = e.message === "image" ? "image" : "failed"; }
         P.updated = Date.now(); await flush();
@@ -97,7 +97,7 @@
   function build() {
     const pages = P.pages.filter(p => p.result && p.result.staves.length); if (!pages.length) return; const D = window.NFOmrDecode;
     const list = pages.flatMap(p => { const k = P.pages.indexOf(p); return JSON.parse(JSON.stringify(p.result.staves)).map(s => { s.page = k; return s; }); });
-    for (const s of list) s.box = boxFrom(s); const s = D.assemble(list, { engine: "T17 Classic OMR " + (window.NFClassicOmr ? window.NFClassicOmr.VERSION : "1") }); s.instrument = { id: "alto sax", range: "standard" }; s.metadata.title = P.name;
+    for (const s of list) s.box = boxFrom(s); const s = D.assemble(list, { engine: pages.some(p => p.result.reader === "smart") ? (UI.reader.info() || { name: "sheet-music-scanner 1.0" }).name + " + T17 Classic OMR" : "T17 Classic OMR " + (window.NFClassicOmr ? window.NFClassicOmr.VERSION : "1") }); s.instrument = { id: "alto sax", range: "standard" }; s.metadata.title = P.name;
     s.pages = P.pages.map((p, i) => ({ index: i, width: p.result ? p.result.width : 0, height: p.result ? p.result.height : 0, space: p.result ? p.result.space : 0, warnings: p.result ? p.result.warnings : [] }));
     R.score = P.score ? window.NoteFlowReview.carryOver(R.score || P.score, s) : s; P.score = R.score; changed();
   }
@@ -140,7 +140,7 @@
     box.innerHTML = projects.length ? projects.map(p => `<div class="nf-proj"><button data-open="${p.id}"><b>${esc(p.name)}</b><small>${p.pages.length ? p.pages.length + t(" trang · ", p.pages.length > 1 ? " pages · " : " page · ") : "MusicXML · "}${p.stage === "review" ? t("đang kiểm tra", "in review") : t("chưa nhận dạng", "not read yet")} · ${new Date(p.updated).toLocaleString(UI.lang() === "en" ? "en-GB" : "vi-VN")}</small></button><button class="nf-ib" data-del="${p.id}" aria-label="${t("Xóa", "Delete")}">${I.trash}</button></div>`).join("") : `<p class="nf-hint">${t("Chưa có bản scan nào.", "No scans yet.")}</p>`;
     box.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openProject(b.dataset.open)); box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteProject(b.dataset.del));
   }
-  async function input(k) { if (k === "camera") addImages(await pick("image/*", { capture: true })); else if (k === "image") addImages(await pick("image/jpeg,image/png,image/webp", { multiple: true })); else if (k === "pdf") importPdf().catch(e => { console.warn(e); say(t("Không mở được file PDF này", "This PDF cannot be opened")); }); else importXml(); }
+  async function input(k) { if (k === "camera") addImages(await pick("image/*", { capture: true })); else if (k === "image") addImages(await pick("image/jpeg,image/png,image/webp", { multiple: true })); else if (k === "pdf") importPdf().catch(e => { console.warn(e); say(/password/i.test(String(e && (e.name + e.message))) ? t("PDF này có mật khẩu nên không mở được", "This PDF has a password and cannot be opened") : t("Không mở được file PDF này, có thể file bị hỏng", "This PDF cannot be opened, it may be damaged")); }); else importXml(); }
 
   const STATUS = p => ({ new: [t("Chưa đọc", "Not read"), ""], reading: [t("Đang đọc", "Reading"), ""], done: [t("Đã đọc", "Read"), "ok"], error: [p.error === "no-staff" ? t("Không thấy khuông nhạc", "No staff found") : t("Lỗi", "Error"), "err"] })[p.status] || ["", ""];
   let stage = null, viewToken = 0;
@@ -211,7 +211,7 @@
     return o;
   }
 
-  window.NFScan = { mount(node) { root = node; render(); UI.onLang(() => render()); }, input, importXml, addImages, flush, get project() { return P; }, get R() { return R; }, I, panZoom, finalScore, askPitch, urlOf, render, changed, head, keyName, KEYS, TIMES, timeOf, sure, say, leave, readPages, afterRead, openProject, newProject, async openById(id) { projects = await UI.store.projects(); await openProject(id); },
+  window.NFScan = { mount(node) { root = node; render(); UI.onLang(() => render()); }, input, importXml, addImages, flush, get project() { return P; }, get R() { return R; }, I, panZoom, finalScore, askPitch, urlOf, render, changed, head, keyName, KEYS, TIMES, timeOf, sure, say, leave, readPages, pick, afterRead, openProject, newProject, async openById(id) { projects = await UI.store.projects(); await openProject(id); },
     adopt(p, score) { P = p; reset(); R.score = score; }, setReview(f) { renderReview = f; },
     back() { if (UI.dialog.open) { UI.dialog.open(null); return true; } if (!P) return false; if (P.stage === "review" && P.pages.length && window.NFReview && window.NFReview.back()) return true; leave(); return true; }, toPages() { P.stage = "pages"; render(); }, get root() { return root; } };
   let renderReview = () => {};

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const UI = window.NFUI, { t, el, esc, icon } = UI, A = window.NFApp, S = A.S; let bar = null, on = false, before = null, at = 0, F = null, noteId = null, lock = null, data = {};
-  try { data = JSON.parse(localStorage.getItem("nf-practice") || "{}"); } catch (e) {}
+  const recall = () => { try { data = JSON.parse(localStorage.getItem("nf-practice") || "{}"); } catch (e) {} }; recall(); UI.onPrefs(recall);
   const NAMES = { C: "Đô", D: "Rê", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" }, key = () => S.libId || S.name || "", mine = () => data[key()] = data[key()] || { speed: 1, bar: 0, countIn: 1, metro: true, labels: [], finger: true, range: null };
   const keep = () => { const P = mine(); P.t = Date.now(); const l = Object.entries(data); if (l.length > 200) { l.sort((a, b) => b[1].t - a[1].t); data = Object.fromEntries(l.slice(0, 200)); } try { localStorage.setItem("nf-practice", JSON.stringify(data)); } catch (e) {} };
   const bpm = () => Math.round((A.score && A.score.tempo || S.bpm) * S.speed), song = () => A.score && A.score.tempo || S.bpm;

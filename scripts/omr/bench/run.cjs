@@ -9,12 +9,13 @@ function load(file) { // Pillow only decodes the picture and turns it the way th
   const raw = execFileSync("python3", ["-I", "-c", "import sys\nfrom PIL import Image,ImageOps\nim=ImageOps.exif_transpose(Image.open(sys.argv[1])).convert('RGBA')\nm=max(im.size)\nif m>4096: im=im.resize((round(im.width*4096/m),round(im.height*4096/m)),Image.BOX)\nsys.stdout.buffer.write(im.width.to_bytes(4,'little')+im.height.to_bytes(4,'little')+im.tobytes())", file], { maxBuffer: 1e9 });
   return { width: raw.readUInt32LE(0), height: raw.readUInt32LE(4), data: new Uint8ClampedArray(raw.buffer, raw.byteOffset + 8, raw.length - 8) };
 }
+let smart = null; if (val("model")) { const M = require(A + "/omr/smart.js"); smart = { FORM: M.FORM, toStaff: M.toStaff, reader: M.create(new Uint8Array(fs.readFileSync(val("model")))) }; }
 async function main() {
   const set = JSON.parse(fs.readFileSync(process.argv[2])), eng = E.create(), tot = {}, groups = {}, rows = []; let ms = 0;
   for (const it of set) {
     let img = load(it.image); const t0 = Date.now(); let crop = "";
     if (it.photo) { const d = Sheet.detect(img); crop = ` page ${d.method} ${d.confidence.toFixed(2)}`; img = Scan.geometryOnly(img, Object.assign(Scan.defaultJob(), { quad: d.quad, deskew: false }), { limit: LIMIT }); }
-    const { score, pages } = await eng.recognize(img, { wasm: !arg("js") }), dt = Date.now() - t0; ms += dt;
+    const { score, pages } = await eng.recognize(img, { wasm: !arg("js"), smart }), dt = Date.now() - t0; ms += dt;
     const truth = /\.txt$/.test(it.truth) ? S.fromNoteFlow(fs.readFileSync(it.truth, "utf8")) : X.toScore(X.open(fs.readFileSync(it.truth)), 0), r = C.compare(truth, score);
     C.add(tot, r); C.add(groups[it.group || "all"] = groups[it.group || "all"] || {}, r); rows.push(Object.assign({ name: it.name, ms: dt, space: pages[0].space, staves: pages[0].staves.length }, r, { wrong: undefined }));
     if (!arg("quiet")) console.log(`${it.name.padEnd(24)}${crop} staves ${pages[0].staves.length} ${dt} ms ${C.line(r)}`);

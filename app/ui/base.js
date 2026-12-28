@@ -33,8 +33,19 @@
     putBlob: (k, b) => tx("blobs", "readwrite", s => s.put(b, k)), getBlob: k => tx("blobs", "readonly", s => s.get(k)), delBlob: k => tx("blobs", "readwrite", s => s.delete(k)), remove: id => tx("projects", "readwrite", s => s.delete(id))
   };
 
+  // The Windows app gets a new address at every start, so what the browser remembers is gone each time: the settings are kept in a file as well.
+  const KEPT = ["nf-lang", "nf-theme", "nf-calm", "nf-lowmem", "nf-smart", "nf-reader", "nf-practice", "nf-review-w", "nf-area"], prefHooks = []; let keepT = 0;
+  UI.onPrefs = f => prefHooks.push(f);
+  UI.loadPrefs = async () => {
+    if (!NL) return; let had = null; try { had = JSON.parse(await window.Neutralino.storage.getData("prefs")); } catch (e) {}
+    const save = () => { clearTimeout(keepT); keepT = setTimeout(() => { const o = {}; for (const k of KEPT) { const v = localStorage.getItem(k); if (v != null) o[k] = v; } window.Neutralino.storage.setData("prefs", JSON.stringify(o)).catch(() => {}); }, 200); };
+    if (had) for (const k of KEPT) if (typeof had[k] === "string") localStorage.setItem(k, had[k]);
+    for (const n of ["setItem", "removeItem"]) { const f = Storage.prototype[n]; Storage.prototype[n] = function (k) { f.apply(this, arguments); if (KEPT.includes(k)) save(); }; }
+    if (had) { if (had["nf-lang"]) UI.setLang(had["nf-lang"]); prefHooks.forEach(f => f()); }
+  };
+
   // ---------- page worker ----------
-  const FILES = ["score/score-model.js", "scan/scan-core.js", "omr/kernels.js", "omr/model.js", "omr/staff.js", "omr/sheet.js", "omr/net.js", "omr/decode.js", "omr/classic.js", "scan/page-jobs.js"];
+  const FILES = ["score/score-model.js", "scan/scan-core.js", "omr/kernels.js", "omr/model.js", "omr/staff.js", "omr/sheet.js", "omr/net.js", "omr/decode.js", "omr/classic.js", "omr/smart.js", "scan/page-jobs.js"];
   const loaded = {}; UI.load = src => loaded[src] = loaded[src] || new Promise((res, rej) => { const s = document.createElement("script"); s.src = src + "?v=" + V; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); });
   let worker = null, local = null, n = 0; const wait = new Map();
   function start() {
@@ -51,10 +62,21 @@
     for (let k = 0; ; k++) {
       try { return await once(m); }
       catch (e) {
+        if (e.code === "model" && k < 3) { const b = await UI.store.getBlob(UI.reader.KEY); if (!b) throw e; await once({ op: "model", buffer: await b.arrayBuffer() }); continue; }
         if (k > 2 || !(e.code === "need" || e.code === "retry") || !getSource) throw e;
         const s = await getSource(); await once({ op: "source", key: m.key, width: s.width, height: s.height, buffer: s.data.buffer }, [s.data.buffer]);
       }
     }
+  };
+  /* The optional reader, installed from a file on this device. "nf-reader" remembers what was installed, "nf-smart" whether to use it. */
+  UI.reader = {
+    KEY: "reader-model", info() { try { return JSON.parse(localStorage.getItem("nf-reader")); } catch (e) { return null; } },
+    get on() { try { return !!this.info() && localStorage.getItem("nf-smart") === "1"; } catch (e) { return false; } }, set on(v) { try { localStorage.setItem("nf-smart", v ? "1" : "0"); } catch (e) {} },
+    async install(file) {
+      if (file.size > 64e6) throw new Error("unknown-model"); const buffer = await file.arrayBuffer(), r = await UI.job({ op: "checkModel", buffer });
+      await UI.store.putBlob(this.KEY, new Blob([buffer])); localStorage.setItem("nf-reader", JSON.stringify(r)); this.on = !UI.lowMemory(); return r; // a slow device keeps it off until the person turns it on
+    },
+    async remove() { localStorage.removeItem("nf-reader"); this.on = false; await UI.store.delBlob(this.KEY); UI.freeWorker(); }
   };
   UI.freeWorker = () => { if (worker && !wait.size) { worker.terminate(); worker = null; } };
 
