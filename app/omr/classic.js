@@ -18,9 +18,9 @@
       net = net || Net.create({ wasm: options.wasm });
       for (let i = 0; i < a.staves.length; i++) {
         check(); onProgress({ stage: "symbols", page, value: i / a.staves.length, staff: i + 1, staves: a.staves.length }); await pause();
-        const st = Staff.strip(a.ink, a.staves[i]), peaks = net.run(st), r3 = v => Math.round(v * 1e5) / 1e5;
+        const a0 = a.scale, st = Staff.strip(a.ink, a.staves[i]), peaks = net.run(st), r3 = v => Math.round(v * 1e5) / 1e5;
         st.box = (u0, v0, u1, v1) => { const p = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => st.map(u, v)), X = p.map(q => q[0] * a.scale / w), Y = p.map(q => q[1] * a.scale / h), x = Math.max(0, Math.min(...X)), y = Math.max(0, Math.min(...Y)); return [r3(x), r3(y), r3(Math.min(1, Math.max(...X)) - x), r3(Math.min(1, Math.max(...Y)) - y)]; };
-        const s = Decode.readStaff(peaks, st); s.page = page; s.region = st.box(0, 40, st.used, 120); s.contrast = st.contrast; delete s.box;
+        const s = Decode.readStaff(peaks, st); s.page = page; s.region = st.box(0, 40, st.used, 120); s.contrast = st.contrast; s.grid = []; for (let u = 0; ; u = Math.min(st.used, u + 60)) { const a = st.map(u, 40), b = st.map(u, 120); s.grid.push([u, r3(a[0] * a0 / w), r3(a[1] * a0 / h), r3(b[0] * a0 / w), r3(b[1] * a0 / h)]); if (u >= st.used) break; } delete s.box;
         if (options.debug) { s.peaks = peaks; s.strip = st; }
         if (s.clef || s.events.length > 1) out.staves.push(s);
       }

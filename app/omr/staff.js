@@ -101,42 +101,74 @@
       }
       all.push([s, tot]); if (tot > best[1]) best = [s, tot];
     }
+    if (best[1] / n < 1) { // no single size stands out: a page seen at an angle has a range of them
+      let top = [0, 0]; for (let i = 0; i + 9 <= all.length; i++) { let t = 0, u = 0; for (let k = i; k < i + 9; k++) { t += all[k][1]; u += all[k][1] * all[k][0]; } if (t > top[1]) top = [u / t, t]; }
+      return { space: top[0] / f, strength: Math.max(best[1], Math.min(top[1] / 3, .99 * n)) / n };
+    }
     return { space: best[0] / f, strength: best[1] / n };
   }
 
   /* All staves of the page. The result keeps centre line and staff space every STEP pixels of the working page. */
   function findStaves(ink) {
-    const w = ink.width, h = ink.height, step = 24, cols = Math.floor(w / step), cand = [];
+    const w = ink.width, h = ink.height, step = 24, cols = Math.floor(w / step), cand = [], profs = [];
     for (let i = 0; i < cols; i++) {
-      const p = profile(ink, i * step, (i + 1) * step), res = new Float32Array(h), sp = new Float32Array(h), list = [];
+      const p = profs[i] = profile(ink, i * step, (i + 1) * step), res = new Float32Array(h), sp = new Float32Array(h), list = [];
       for (let c = 20; c < h - 20; c++) for (let s = SPACE * .82; s <= SPACE * 1.2; s += SPACE * .038) { const v = comb(p, c, s); if (v > res[c]) { res[c] = v; sp[c] = s; } }
       for (let c = 20; c < h - 20; c++) { const v = res[c]; if (v < .09) continue; let top = true; for (let k = -8; k <= 8; k++) if (k && (res[c + k] > v || (res[c + k] === v && k < 0))) { top = false; break; } if (top) list.push({ i, y: c, s: sp[c], v, used: null }); }
       cand.push(list);
     }
+    // thick beams next to a staff can pull a chain one or two lines off: look whether the whole chain fits better there
+    const settleChain = chain => {
+      const m = Math.max(1, Math.round(chain.length / 24)), few = chain.filter((c, i) => i % m === 0), rate = k => few.reduce((a, c) => { // ink on five lines, few strong columns must not outvote the rest
+        const x0 = c.i * step, q = c.k || 0; let n = 0, v = 0; for (let l = -2; l <= 2; l++) { const y = c.y + (k + l) * c.s; let b = 0; for (let d = -1.5; d <= 1.5; d += .5) { let t = 0; for (let x = x0; x < x0 + step && x < w; x += 2) { const r = Math.round(y + d + (x - x0 - step / 2) * q); if (r >= 0 && r < h) t += ID[r * w + x]; } b = Math.max(b, t / (step / 2 * 255)); } if (b > .35) n++; v += Math.min(b, .6); } return a + n * .2 + v * .2 + (n === 5 ? .5 : 0); }, 0);
+      let best = [rate(0) * 1.03, 0]; for (const k of [-3, -2, -1, 1, 2, 3]) { const t = rate(k); if (t > best[0]) best = [t, k]; }
+      return best[1] ? chain.map(c => Object.assign({}, c, { y: c.y + best[1] * c.s })) : chain;
+    };
+    /* One column further along a staff: the lines are looked for along the slope the staff has there, so a bent page stays sharp. */
+    const win = new Float32Array(SPACE * 8 | 0), { data: ID } = ink;
+    function follow(i, y, s, slope, ds, reach, soft) {
+      const x0 = i * step, x1 = Math.min(w, x0 + step), n = win.length, top = Math.round(y - n / 2), mid = x0 + step / 2 - .5; let b = null, bv = soft ? .04 : .08;
+      for (const q of [slope, slope - .09, slope + .09]) {
+        win.fill(0); for (let x = x0; x < x1; x++) { const o = top + Math.round((x - mid) * q); for (let k = Math.max(0, -o), e = Math.min(n, h - o); k < e; k++) win[k] += ID[(k + o) * w + x]; }
+        for (let k = 0; k < n; k++) win[k] /= (x1 - x0) * 255;
+        for (let d = -reach; d <= reach; d += .5) for (let z = s * (1 - ds); z <= s * (1 + ds) + 1e-6; z += s * ds / 3) { const v = comb(win, y + d - top, z) - Math.abs(d) * .015 - (q === slope ? 0 : .01); if (v > bv) { bv = v; b = { i, y: y + d, s: z, v, k: q, used: null }; } }
+      }
+      return b;
+    }
     const seeds = cand.flat().sort((a, b) => b.v - a.v), chains = [];
-    for (const seed of seeds) {
-      if (seed.used || seed.v < .2) continue;
+    const grow = (seed, soft) => {
       const chain = [seed];
       for (const dir of [1, -1]) {
         let miss = 0, i = seed.i;
         while (miss < 7) {
           i += dir; if (i < 0 || i >= cols) break;
           const near = (dir > 0 ? chain.slice(-6) : chain.slice(0, 6)), end = dir > 0 ? near[near.length - 1] : near[0], far = dir > 0 ? near[0] : near[near.length - 1];
-          const slope = near.length > 2 ? clamp((end.y - far.y) / (end.i - far.i), -5, 5) : 0, y = end.y + slope * (i - end.i), ms = near.reduce((a, b) => a + b.s, 0) / near.length; let b = null, bv = 0;
-          for (const c of cand[i]) { const d = Math.abs(c.y - y); if (c.used || d > SPACE * (.45 + .08 * miss) || Math.abs(c.s - ms) > SPACE * .16) continue; const v = c.v - d * .015; if (v > bv) { bv = v; b = c; } }
-          if (b) { miss = 0; if (dir > 0) chain.push(b); else chain.unshift(b); } else miss++;
+          const slope = near.length > 2 ? clamp((end.y - far.y) / (end.i - far.i), -10, 10) : 0, y = end.y + slope * (i - end.i), ms = near.reduce((a, b) => a + b.s, 0) / near.length;
+          const b = follow(i, y, ms, slope / step, near.length < 4 ? .16 : .07, SPACE * (near.length < 4 ? .45 : .26 + .05 * miss), soft);
+          if (b && !cand[i].some(c => c.used && c.used !== "inside" && Math.abs(c.y - b.y) < SPACE)) { miss = 0; if (dir > 0) chain.push(b); else chain.unshift(b); } else miss++;
         }
       }
-      const len = chain[chain.length - 1].i - chain[0].i + 1, mean = chain.reduce((a, c) => a + c.v, 0) / chain.length;
-      if (chain.length < 6 || chain.length < len * .5) { seed.used = "alone"; continue; }
-      for (const c of chain) { c.used = chain; } // nothing else may start inside this staff
-      for (const c of chain) for (const o of cand[c.i]) if (Math.abs(o.y - c.y) < SPACE * 3.4) o.used = o.used || "inside";
-      chains.push({ chain, mean });
+      const len = chain[chain.length - 1].i - chain[0].i + 1; if (chain.length < 6 || chain.length < len * .5 || (soft && !soft(chain))) { seed.used = "alone"; if (soft) for (const c of chain) for (const o of cand[c.i]) if (!o.used && Math.abs(o.y - c.y) < 4) o.used = "alone"; return; }
+      const fixed = settleChain(chain); for (const c of chain) c.used = chain; // nothing else may start inside this staff
+      for (const c of fixed) for (const o of cand[c.i]) if (Math.abs(o.y - c.y) < SPACE * 3.4) o.used = o.used || "inside";
+      chains.push({ chain: fixed, mean: fixed.reduce((a, c) => a + c.v, 0) / fixed.length });
+    };
+    for (const seed of seeds) if (!seed.used && seed.v >= .2) grow(seed);
+    // faint or blurred staves: accepted only where they line up with the clear ones
+    if (chains.length > 1) {
+      const mid = l => l.sort((a, b) => a - b)[l.length >> 1], from = mid(chains.map(c => c.chain[0].i)), to = mid(chains.map(c => c.chain[c.chain.length - 1].i)), size = mid(chains.map(c => c.chain[c.chain.length >> 1].s)), slack = Math.max(4, (to - from) * .14);
+      const like = l => Math.abs(l[l.length - 1].i - to) < slack && Math.abs(l[0].i - from) < slack * 1.4 && Math.abs(l[l.length >> 1].s - size) < size * .14;
+      let tries = 0; for (const seed of seeds) if (!seed.used && seed.v < .2 && seed.v > .1 && seed.i > from && seed.i < to && tries < 60) { let n0 = 0; for (let i = Math.max(0, seed.i - 9); i < Math.min(cols, seed.i + 10); i++) for (const o of cand[i]) if (!o.used && o.v > .08 && Math.abs(o.y - seed.y) < 3 + Math.abs(i - seed.i)) { n0++; break; } if (n0 < 9) continue; tries++; const n = chains.length; grow(seed, like); if (chains.length > n) chains[n].soft = true; }
     }
     const med = chains.map(c => c.mean).sort((a, b) => b - a)[Math.floor(chains.length / 3)] || 0, staves = [];
-    for (const { chain, mean } of chains) if (mean > med * .4) { const s = refine(ink, chain, step); if (s) staves.push(s); }
-    staves.sort((a, b) => a.y[a.y.length >> 1] - b.y[b.y.length >> 1]);
-    return joinPieces(staves);
+    for (const { chain, mean, soft } of chains) if (soft || mean > med * .4) { const s = refine(ink, chain, step); if (s) staves.push(s); }
+    return apart(joinPieces(apart(staves)));
+  }
+  /* Two staves never share the same place: the better one stays. In reading order. */
+  function apart(staves) {
+    staves.sort((a, b) => b.score * Math.sqrt(b.right - b.left) - a.score * Math.sqrt(a.right - a.left));
+    for (let i = 0; i < staves.length; i++) for (let j = staves.length - 1; j > i; j--) { const a = staves[i], b = staves[j], l = Math.max(a.left, b.left), r = Math.min(a.right, b.right); if (r - l > (b.right - b.left) * .3 && Math.abs(yAt(a, (l + r) / 2) - yAt(b, (l + r) / 2)) < (sAt(a, l) + sAt(b, l)) * 2.2) staves.splice(j, 1); }
+    return staves.sort((a, b) => yAt(a, (a.left + a.right) / 2) - yAt(b, (b.left + b.right) / 2));
   }
   function refine(ink, chain, step) {
     const pts = [];
@@ -211,8 +243,15 @@
   function analyse(img, opt = {}) {
     const g = grayOf(img), m = opt.space ? { space: opt.space, strength: 1 } : staffSpace(g), f = SPACE / m.space;
     if (!(m.strength > .25)) return { staves: [], space: m.space, strength: m.strength, scale: 1, ink: null };
-    let ink = inkMap(resize(g, g.width * f, g.height * f), SPACE * 4), staves = findStaves(ink);
-    return { ink, staves, space: m.space, strength: m.strength, scale: 1 / f };
+    let ink = inkMap(resize(g, g.width * f, g.height * f), SPACE * 4), staves = findStaves(ink), scale = 1 / f;
+    // seen at an angle, far staves are smaller than near ones: look again at other sizes and keep the best of all
+    const top = Math.max(0, ...staves.map(t => t.score)), l = staves.filter(t => t.score > top * .5).map(t => sAt(t, (t.left + t.right) / 2)).sort((a, b) => a - b), bent = !opt.single && (m.strength < 1 || !l.length || l[l.length - 1] / l[0] > 1.09);
+    if (bent) {
+      const at = (st, k) => ({ x0: st.x0 * k, step: st.step * k, y: st.y.map(v => v * k), s: st.s.map(v => v * k), left: st.left * k, right: st.right * k, score: st.score }), K = 1.4, all = staves.map(t => at(t, K));
+      for (const k of [K, .77]) { const i2 = inkMap(resize(g, g.width * f * k, g.height * f * k), SPACE * 4); for (const t of findStaves(i2)) all.push(at(t, K / k)); if (k === K) ink = i2; }
+      staves = apart(all); scale = 1 / (f * K);
+    }
+    return { ink, staves, space: m.space, strength: m.strength, scale };
   }
   return { SPACE, STRIP, grayOf, resize, inkMap, profile, comb, staffSpace, findStaves, strip, analyse, yAt, sAt, boxBlur };
 });

@@ -6,8 +6,6 @@
 <meta name="nf-version" content="1.8.0">
 <title>T17 NoteFlow Studio</title>
 <meta name="claude:search" content="A music notation editor demo: type notes as text (key, time signature, bars, durations) and it engraves a professional score on A4 pages. Choose where lines break by clicking a bar, or by a fixed number of bars or notes per line, play it back, and export PDF, SVG, PNG, MusicXML or MIDI. Looks like a desktop score editor with a text pane beside white sheet music pages.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 @font-face{font-family:Liberation;src:url(fonts/LiberationSerif-Regular.ttf)}@font-face{font-family:Liberation;font-weight:bold;src:url(fonts/LiberationSerif-Bold.ttf)}@font-face{font-family:Liberation;font-style:italic;src:url(fonts/LiberationSerif-Italic.ttf)}
 :root{color-scheme:light dark;
@@ -171,6 +169,7 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
   document.write('<link rel="stylesheet" href="mobile.css?v=1.8.0">');
 }
 </script>
+<link rel="stylesheet" href="ui/ui.css?v=1.8.0">
 </head>
 <body>
 <div class="app">
@@ -193,7 +192,7 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
     </div>
     <button id="btnPrint" hidden title="In (Ctrl+P)">In</button>
     <button id="btnPlay" class="play" title="Phát / dừng (Space khi không gõ)">▶ Phát</button>
-    <input type="file" id="fileIn" accept=".txt,.nfl,.musicxml,.xml" hidden>
+    <input type="file" id="fileIn" accept=".txt,.nfl,.musicxml,.xml,.mxl,.t17score" hidden>
   </header>
 
   <div class="ribbon" id="ribbon">
@@ -396,7 +395,19 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
 <div class="ctx" id="ctx" hidden></div>
 
 <script src="core.js?v=1.8.0"></script>
+<script src="score/score-model.js?v=1.8.0"></script>
+<script src="score/score-validator.js?v=1.8.0"></script>
+<script src="score/musicxml-importer.js?v=1.8.0"></script>
+<script src="score/review.js?v=1.8.0"></script>
+<script src="omr/decode.js?v=1.8.0"></script>
+<script src="ui/base.js?v=1.8.0"></script>
+<script src="ui/pdf.js?v=1.8.0"></script>
+<script src="ui/project-file.js?v=1.8.0"></script>
+<script src="ui/scan.js?v=1.8.0"></script>
+<script src="ui/review.js?v=1.8.0"></script>
 <script src="app.js?v=1.8.0"></script>
 <script src="mobile.js?v=1.8.0"></script>
+<script src="ui/practice.js?v=1.8.0"></script>
+<script src="ui/areas.js?v=1.8.0"></script>
 </body>
 </html>

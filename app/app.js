@@ -332,16 +332,18 @@ Time=6/8
     if (score.measures[0].pickup) notes.push("Ô đầu thiếu phách nên được khắc là nhịp lấy đà.");
     if (score.warnings.length) setStatus("warn", `<b>Đã khắc, có ${score.warnings.length} lưu ý nhạc lý:</b><ul>${score.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>${notes.map(esc).join(" ")}`);
     else setStatus("", `Hợp lệ · ${score.measures.length} ô nhịp${screenView() ? "" : ` · ${n} trang`}. ${notes.map(esc).join(" ")}`);
-    M().rendered?.();
+    M().rendered?.(); hooks.rendered?.();
   }
 
   // Touch build: the score is reflowed to the width of the screen instead of shrinking an A4 page.
   // Paper pages stay available as a view, and are always what gets exported and printed.
-  const screenView = () => MOBILE && S.view !== "page";
+  let practice = false;
+  const screenView = () => practice || (MOBILE && S.view !== "page");
+  const noteScale = () => practice ? S.practiceScale || 1.6 : S.noteScale;
   const PX = 820 / 2100; // screen px per page unit at zoom 1
   const deskPad = () => MOBILE ? 12 : 40;
   const SCREEN_MAX_H = 60000;
-  const screenSize = () => [Math.round(Math.max(200, $("desk").clientWidth - deskPad()) / PX / S.noteScale), SCREEN_MAX_H];
+  const screenSize = () => [Math.round(Math.max(200, $("desk").clientWidth - deskPad()) / PX / noteScale()), SCREEN_MAX_H];
 
   // engrave the current score for paper or for the screen and return one SVG per page
   function engraveScore(screen) {
@@ -464,6 +466,7 @@ Time=6/8
   $("pages").addEventListener("mouseleave", () => { hov?.classList.remove("hov"); hov = null; });
   $("pages").addEventListener("click", e => {
     const g = e.target.closest("g.measure") || measureAt(e.clientX, e.clientY); if (!g || !score) return;
+    if (hooks.tap && practice) return hooks.tap(+g.dataset.i, e);
     if (MOBILE) M().tapBar?.(+g.dataset.i); else toggleBreak(+g.dataset.i);
   });
   function toggleBreak(i) {
@@ -576,7 +579,13 @@ Time=6/8
     const ng = ac.createGain(); ng.gain.setValueAtTime(.12, t); ng.gain.exponentialRampToValueAtTime(.001, t + .03);
     ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start(t); ns.stop(t + .05);
   }
-  function voice(t, f, dur) { if (S.sound === "piano") voicePiano(t, f, dur); else voiceSax(SAX[S.sound] || SAX.saxC, t, f, dur); }
+  // metronome: a short woodblock, higher on the first beat of the bar
+  function click(t, strong) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(strong ? 1760 : 1175, t); o.frequency.exponentialRampToValueAtTime(strong ? 1100 : 760, t + .03);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(strong ? .5 : .32, t + .002); g.gain.exponentialRampToValueAtTime(.0008, t + .07); o.connect(g); g.connect(master); o.start(t); o.stop(t + .09);
+  }
+  function voice(t, f, dur) {
+    if (f < 0) return click(t, f === -2); if (S.sound === "piano") voicePiano(t, f, dur); else voiceSax(SAX[S.sound] || SAX.saxC, t, f, dur); }
 
   // ---------- playback range ----------
   const hasPickup = () => !!(score && score.measures[0] && score.measures[0].pickup);
@@ -712,8 +721,13 @@ Time=6/8
     const r = S.range || { from: 0, to: score.measures.length - 1 };
     let seq = Core.playOrder(score.measures, r.from, r.to);
     if (startAt != null) seq = seq.slice(Math.max(0, seq.indexOf(startAt))); // join the song at a bar, repeats still go back to their real start
-    const sp = 1 / S.speed;
+    const sp = 1 / S.speed, beatOf = i => { const tm = score.measures[i].time || score.time; return { n: tm.beats, sec: 60 / (score.tempo || S.bpm) * 4 / tm.unit }; };
     let acc = 0;
+    if (S.countIn && seq.length) { // one or two empty bars, counted aloud and on screen; a pickup bar is counted up to its first note
+      const { n, sec } = beatOf(seq[0]), m = timeline[seq[0]], len = m.end - m.start, full = n * sec, gap = len < full - .01 ? full - len : 0, total = S.countIn * full + gap;
+      for (let k = 0; k * sec < total - .01; k++) { voices.push([base + k * sec * sp, k % n ? -1 : -2, 0]); queue.push({ t: base + k * sec * sp, type: "count", n: k % n + 1 }); }
+      base += total * sp; queue.push({ t: base, type: "count", n: 0 });
+    }
     queue.push({ t: base, type: "reset" });
     for (const i of seq) {
       const m = timeline[i]; if (!m) continue;
@@ -723,6 +737,7 @@ Time=6/8
         queue.push({ t: ton, type: "on", id: n.id, toff, ton, bar: i });
         queue.push({ t: toff, type: "off", id: n.id });
       }
+      if (S.metro) { const { n, sec } = beatOf(i), len = m.end - m.start, skip = score.measures[i].pickup ? Math.max(0, Math.round((n * sec - len) / sec * 1000) / 1000) : 0; for (let k = Math.ceil(skip); k < n && (k - skip) * sec < len - .001; k++) voices.push([base + (acc + (k - skip) * sec) * sp, k ? -1 : -2, 0]); }
       acc += m.end - m.start;
     }
     queue.sort((a, b) => a.t - b.t); voices.sort((a, b) => a[0] - b[0]); feedVoices(ac.currentTime);
@@ -743,7 +758,8 @@ Time=6/8
       while (queue.length && queue[0].t <= now) {
         const ev = queue.shift();
         if (ev.type === "reset") resetMarks();
-        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); M().atBar?.(ev.bar); }
+        else if (ev.type === "count") { hooks.count?.(ev.n); }
+        else if (ev.type === "on") { const el = byId(ev.id); if (el) { el.classList.add("playing"); lit.add(ev.id); if (el.closest("g.note")) scrollIntoViewIfNeeded(el); } active.set(ev.id, ev); M().atBar?.(ev.bar); hooks.bar?.(ev.bar); hooks.note?.(ev.id); }
         else { byId(ev.id)?.classList.remove("playing"); lit.delete(ev.id); setFill(ev.id, 1); active.delete(ev.id); }
       }
       // touch build: start moving to the next line a moment before it is played
@@ -773,7 +789,8 @@ Time=6/8
     }
     el.hidden = !on;
   }
-  function setPlayBtn(on) { M().playState?.(on); const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
+  const hooks = {}; // practice mode listens here
+  function setPlayBtn(on) { M().playState?.(on); hooks.state?.(on); const b = $("btnPlay"); b.textContent = on ? "■ Dừng" : "▶ Phát"; b.classList.toggle("on", on); }
   function scrollIntoViewIfNeeded(el) {
     if (M().follow) return M().follow(el);
     const r = el.getBoundingClientRect(), d = $("desk").getBoundingClientRect();
@@ -801,7 +818,7 @@ Time=6/8
   (async () => { try { downloads = await window.claude?.use?.("downloads"); } catch (e) {} })();
   const inClaude = !!window.claude;
 
-  const FILTERS = { pdf: "PDF", svg: "SVG", png: "Ảnh PNG", musicxml: "MusicXML", mid: "MIDI", zip: "ZIP", txt: "Văn bản NoteFlow" };
+  const FILTERS = { t17score: "Dự án T17", mxl: "MusicXML nén", jpg: "Ảnh JPG", pdf: "PDF", svg: "SVG", png: "Ảnh PNG", musicxml: "MusicXML", mid: "MIDI", zip: "ZIP", txt: "Văn bản NoteFlow" };
   async function saveFile(name, data) {
     if (M().saveFile) return M().saveFile(name, data);
     if (NL) {
@@ -895,21 +912,27 @@ Time=6/8
   libRender();
   $("btnNew").onclick = () => { openSong("Title=Bài mới\nKey=C major\nTime=4/4\nTempo=90\n\n| C4 D4 E4 F4 | G4 A4 B4 C5 |\n", "Bài mới"); src.focus(); };
   function openText(t) {
-    if (/<score-partwise|<score-timewise/.test(t)) { toast("Chưa hỗ trợ mở MusicXML: hãy mở file .txt nguồn NoteFlow"); return; }
+    if (/<score-partwise|<score-timewise/.test(t)) { NFScan.importXml(new File([t], "MusicXML.musicxml")); return; }
     openSong(t, titleOf(t));
+  }
+  // a file of any kind this app knows
+  async function openFile(f) {
+    const b = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+    if (/\.t17score$/i.test(f.name)) NFProjectFile.open(f);
+    else if (b[0] === 0x50 && b[1] === 0x4B) /\.mxl$/i.test(f.name) ? NFScan.importXml(f) : NFProjectFile.open(f);
+    else openText(await f.text());
   }
   $("btnOpen").onclick = async () => {
     if (!NL) return $("fileIn").click();
     try {
-      const r = await Neutralino.os.showOpenDialog("Mở bài", { filters: [{ name: "NoteFlow", extensions: ["txt", "nfl"] }, { name: "Tất cả", extensions: ["*"] }] });
-      if (r && r[0]) { lastDir = r[0].replace(/[\\/][^\\/]*$/, ""); openText(await Neutralino.filesystem.readFile(r[0])); }
+      const r = await Neutralino.os.showOpenDialog("Mở bài", { filters: [{ name: "NoteFlow, MusicXML", extensions: ["txt", "nfl", "musicxml", "xml", "mxl", "t17score"] }, { name: "Tất cả", extensions: ["*"] }] });
+      if (r && r[0]) { lastDir = r[0].replace(/[\\/][^\\/]*$/, ""); openFile(new File([await Neutralino.filesystem.readBinaryFile(r[0])], r[0].replace(/^.*[\\/]/, ""))); }
     } catch (e) { toast("Không mở được: " + (e && (e.message || e.code) || e)); }
   };
   if (NL || !inClaude) { $("btnPrint").hidden = false; $("btnPrint").onclick = () => window.print(); }
   $("fileIn").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    openText(await f.text());
-    e.target.value = "";
+    e.target.value = ""; openFile(f);
   };
 
   // ---------- export ----------
@@ -1094,11 +1117,13 @@ Time=6/8
     }
     render();
   }
-  if (MOBILE) window.NFApp = {
+  window.NFApp = {
     S, $, esc, toast, ask, persist, schedule, undo, redo, insertAtCursor, editText, openSong, play, stop, setRange, barNo, staffBox, doExport, buildPdf, baseName, zoomToFit, zoomTo, titleOf, syncTransport,
     relayout() { if (tk && score && score.measures.length) layout(); },
     get playing() { return playing; }, get score() { return score; }, get bars() { return measureEls; }, get lib() { return lib; }, get samples() { return Object.keys(SAMPLES); },
-    textChanged() { lastType = 0; record(false); textChanged(); }, markCaret
+    textChanged() { lastType = 0; record(false); textChanged(); }, markCaret, saveFile, openText, libSave, loadScript,
+    hooks, setPractice(on) { if (practice === on) return; stop(); practice = on; this.relayout(); }, writtenPitch(id) { const get = () => { try { return (tk.getMIDIValuesForElement(id) || {}).pitch || 0; } catch (e) { return 0; } }; let p = get(); if (!p && !playing) { tk.renderToTimemap({}); p = get(); } return p; }, clampRange, drawRange,
+    get ready() { return !!tk; }, get xml() { return xml; }, get libId() { return S.libId; }, setBpm(v) { S.bpm = v; $("bpm").value = v; persist(); }, removeSong: id => { lib = lib.filter(x => x.id !== id); if (S.libId === id) S.libId = null; libPersist(); libRender(); }
   };
   boot().catch(e => { $("pages").innerHTML = `<div class="loading">Không khởi động được bộ khắc nhạc: ${esc(e.message)}</div>`; });
 

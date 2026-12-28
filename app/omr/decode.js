@@ -71,11 +71,45 @@
       const d = top(r.a.dots), tall = { r1: 4, r2: 4, r4: 14, r8: 9, r16: 13, r32: 17 }[r.k], reasons = []; if (r.p < SURE) reasons.push("rest"); if (r.a.dots[d] < SURE) reasons.push("dots");
       events.push({ kind: "rest", u: r.u, v: r.v, type: RESTS[r.k], dots: d, art: [], arc: [0, 0], tup: r.a.tup, reasons, conf: r.p * r.a.dots[d], alt: { flags: null, dots: r.a.dots, p: r.p }, head: r.k, bbox: box(r.u - 7, r.v - tall, r.u + 7, r.v + tall) });
     }
+    for (const m of longRests(strip, peaks)) { // the bar through the middle covers whatever was read there
+      for (let i = events.length - 1; i >= 0; i--) if (events[i].u > m.u0 - 6 && events[i].u < m.u1 + 6) events.splice(i, 1);
+      events.push({ kind: "rest", u: (m.u0 + m.u1) / 2, v: MID, type: "whole", dots: 0, art: [], arc: [0, 0], tup: [0, 0, 0], reasons: m.n ? m.p < SURE ? ["multirest"] : [] : ["multirest"], conf: m.p, alt: { flags: null, dots: [1, 0, 0], p: 1 }, head: "r1", multi: m.n || 1, unread: !m.n, bbox: box(m.u0 - 3, m.n ? 38 : 62, m.u1 + 3, 98) });
+    }
     events.sort((a, b) => a.u - b.u);
     for (const s of settle(at(...DYN).filter(s => s.p > .45), 12, 12)) { const e = events.filter(e => !e.grace).sort((a, b) => Math.abs(a.u - s.u - 2) - Math.abs(b.u - s.u - 2))[0]; if (e && Math.abs(e.u - s.u) < 45) e.dyn = s.k; }
     for (const s of at("breath").filter(s => s.p > .5)) { const e = events.filter(e => e.u < s.u && e.kind === "note").pop(); if (e) e.breath = true; }
     tuplets(events, bars, settle(at("tup3", "tup5", "tup6", "tup7").filter(s => s.p > .4), 10, 14));
     return { clef: first && first.k, clefP: first ? first.p : 0, events, bars: bars.filter(b => b.u > lead || b.k === "rstart"), keys: keySigs.filter(k => k.p > .3), times, voltas: settle(at("volta1", "volta2").filter(s => s.p > .45), 10, 30), notices, end, lead, box: strip.box };
+  }
+
+  /* A thick bar along the middle line with a number above it: several bars of rest. */
+  function longRests(strip, peaks) {
+    const { data: d, width: w, used } = strip, out = []; if (!d) return out; const at = (u, v) => d[(v | 0) * w + u]; let from = -1;
+    for (let u = 0; u <= used; u++) {
+      const on = u < used && (at(u, 78) + at(u, 79) + at(u, 80) + at(u, 81)) / 4 > .62 && at(u, 75) + at(u, 84) < 1.1 * (at(u, 79) + at(u, 80)) * .75; if (on && from < 0) from = u;
+      if (!on && from >= 0) {
+        const len = u - from, end = x => { let n = 0; for (let v = 72; v < 88; v++) { let t = 0; for (let k = Math.max(0, x - 3); k <= Math.min(w - 1, x + 3); k++) t = Math.max(t, at(k, v)); if (t > .5) n++; } return n; };
+        let near = 0; for (let x = from + 5; x < u - 5; x++) near += at(x, 65) + at(x, 95) + at(x, 74) + at(x, 86); near /= Math.max(1, len - 10) * 4; // nothing hangs on it, unlike a beam
+        if (len > 22 && near < .2 && end(from) > 13 && end(u) > 13) {
+          const heads = peaks.some(s => HEADS.includes(s.k) && s.k !== "whole" && s.p > .5 && s.u > from - 6 && s.u < u + 6), c = (from + u) / 2, l = settle(peaks.filter(s => /^t\d$/.test(s.k) && s.v > 25 && s.v < 62 && Math.abs(s.u - c) < 18 && s.p > .15), 5, 14); if (l.length || !heads) out.push({ u0: from, u1: u, n: l.length ? +l.map(s => s.k[1]).join("") : 0, p: l.length ? Math.min(...l.map(s => s.p)) : 0 });
+        }
+        from = -1;
+      }
+    }
+    return out;
+  }
+
+  /* The key is printed again on every line, and a change is announced at the end of the line before. The most likely course of keys
+     over all lines is taken, so that one badly printed or blurred line cannot change the key on its own. */
+  function keyCourse(lines) {
+    const F = 15, see = (r, f) => { if (!r) return 0; const d = Math.abs(r.fifths - f), p = Math.min(.98, Math.max(.3, r.p)); return Math.log(d === 0 ? p : d === 1 ? (1 - p) * .5 + .02 : (1 - p) * .12 + .004); }; let cost = new Float64Array(F), back = [];
+    for (let f = 0; f < F; f++) cost[f] = see(lines[0] && lines[0].key, f - 7);
+    for (let i = 1; i < lines.length; i++) {
+      const next = new Float64Array(F).fill(-1e9), from = new Int8Array(F), said = lines[i - 1].end;
+      for (let a = 0; a < F; a++) for (let b = 0; b < F; b++) { const now = said ? said.fifths + 7 : a, t = now === b ? 0 : said ? -3 : -5, v = cost[a] + t; if (v > next[b]) { next[b] = v; from[b] = a; } }
+      for (let b = 0; b < F; b++) next[b] += see(lines[i].key, b - 7); back.push(from); cost = next;
+    }
+    let f = top(cost); const out = [f]; for (let i = back.length - 1; i >= 0; i--) out.unshift(f = back[i][f]); return out.map(v => v - 7);
   }
 
   /* A bracket number belongs to the group of notes around it whose lengths add up. */
@@ -103,9 +137,10 @@
     const score = Score.create({ sourcePitch: null }), M = [], used = staves.filter(s => s.clef !== "clefF" && (s.events.length || s.clef)); let arcs = [];
     score.engine = engine;
     for (const s of staves) { if (s.clef === "clefF") score.notices.push({ code: "bass-staff", page: pageOf(s), bbox: s.box && s.box(0, 40, s.end, 120) }); }
-    // key of every line: a line that disagrees with both neighbours was misread
-    const lineKey = used.map(s => { const k = s.keys.find(k => k.u < (s.lead || 0) + 2 && k.u < 140); return k ? k : s.clef ? { fifths: 0, p: s.clefP } : null; });
-    for (let i = 1; i < lineKey.length - 1; i++) { const a = lineKey[i - 1], b = lineKey[i], c = lineKey[i + 1]; if (a && b && c && a.fifths === c.fifths && b.fifths !== a.fifths) lineKey[i] = { fifths: a.fifths, p: a.p * .9 }; }
+    const lastAt = s => Math.max(-1, ...s.events.map(e => e.u));
+    const seen = used.map(s => { const k = s.keys.find(k => k.u < (s.lead || 0) + 2 && k.u < 140); return k ? k : s.clef ? { fifths: 0, p: s.clefP } : null; });
+    const course = keyCourse(used.map((s, i) => { const l = s.keys.filter(k => k !== seen[i] && k.u >= Math.min(140, s.lead || 0) && k.p > .45); return { key: seen[i], end: l.length ? l[l.length - 1] : null }; }));
+    const lineKey = used.map((s, i) => { const k = seen[i], f = course[i]; if (k && k.fifths === f) return k; return i && !used.some((x, j) => seen[j] && seen[j].fifths === f) ? null : { fifths: f, p: .5, u: 0 }; });
     let key = null, time = null, curTime = null, pendingStart = false;
     const setKey = (m, k) => { const v = { fifths: k.fifths, mode: "major", status: k.p > SURE ? "auto" : "uncertain" }; if (!key) { key = v; score.keySignature = v; } else if (v.fifths !== key.fifths) { key = v; m.key = v; } };
     const setTime = (m, t) => { const v = { beats: t.beats, unit: t.unit, symbol: t.symbol, status: t.p > SURE ? "auto" : "uncertain" }; if (!curTime && !M.some(x => x !== m && x.ev.length)) { score.timeSignature = v; curTime = v; } else if (!curTime || v.beats !== curTime.beats || v.unit !== curTime.unit) { curTime = v; m.time = v; } };
@@ -138,6 +173,11 @@
     function carry(m) { if (m.key) { key = null; score.keySignature = score.keySignature.status === "unresolved" ? m.key : score.keySignature; } if (m.time) curTime = null; }
     if (M.length) { M[M.length - 1].breakAfter = false; if (!M[M.length - 1].repeatEnd) M[M.length - 1].double = false; }
 
+    for (let i = M.length - 1; i >= 0; i--) { // several bars of rest written as one
+      const m = M[i], e = m.ev.length === 1 && m.ev[0].multi > 1 ? m.ev[0] : null; if (!e) continue; const l = Array.from({ length: Math.min(e.multi, 99) }, (x, k) => Object.assign({}, m, { ev: [Object.assign({}, e, { reasons: e.reasons.slice() })], repeatStart: !k && m.repeatStart, key: k ? null : m.key, time: k ? null : m.time, repeatEnd: 0, double: false, breakAfter: false }));
+      Object.assign(l[l.length - 1], { repeatEnd: m.repeatEnd, double: m.double, breakAfter: m.breakAfter }); M.splice(i, 1, ...l);
+    }
+
     // lengths, one bar at a time, with the metre that holds there
     let t = score.timeSignature; if (t.status === "unresolved") { const g = guessTime(M); score.suggestedTime = g; if (g) t = g; }
     M.forEach((m, i) => { if (m.time) t = m.time; const cap = barTicks(t); fitBar(m, cap, i === 0 || i === M.length - 1 || m.repeatEnd || m.repeatStart || m.volta); });
@@ -146,7 +186,7 @@
       if (doubt) { m.status = "uncertain"; score.notices.push({ code: "barline", measure: i, page: m.page, bbox: m.bbox }); }
       for (const e of ev) {
         const d = 34 + (e.pos || 0), o = { kind: e.kind, type: e.type, dots: e.dots, tuplet: e.tuplet ? Object.assign({}, e.tuplet, { id: `${i}-${li(e)}-${e.tuplet.id}` }) : null, measure: i, page: e.page, bbox: e.bbox, engine, confidence: Math.round(e.conf * 1000) / 1000,
-          articulation: e.art, dynamics: e.dyn || null, breath: !!e.breath, reasons: e.reasons, status: e.reasons.length ? "uncertain" : "auto" };
+          articulation: e.art, dynamics: e.dyn || null, breath: !!e.breath, reasons: e.reasons, status: e.unread ? "unresolved" : e.reasons.length ? "uncertain" : "auto" };
         if (e.full) o.duration = e.full;
         if (e.kind === "note") { o.step = LETTERS[d % 7]; o.octave = Math.floor(d / 7); o.accidental = e.acc; }
         const x = Score.makeEvent(o); if (e.grace) { x.grace = true; x.duration = 0; } score.events.push(x); arcs.push([x, e.arc]);
