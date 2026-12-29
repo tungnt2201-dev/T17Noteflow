@@ -34,7 +34,7 @@
   };
 
   // The Windows app gets a new address at every start, so what the browser remembers is gone each time: the settings are kept in a file as well.
-  const KEPT = ["nf-lang", "nf-theme", "nf-calm", "nf-lowmem", "nf-smart", "nf-reader", "nf-practice", "nf-review-w", "nf-area"], prefHooks = []; let keepT = 0;
+  const KEPT = ["nf-lang", "nf-theme", "nf-calm", "nf-lowmem", "nf-smart", "nf-reader", "nf-practice", "nf-practice-help", "nf-review-w", "nf-area"], prefHooks = []; let keepT = 0;
   UI.onPrefs = f => prefHooks.push(f);
   UI.loadPrefs = async () => {
     if (!NL) return; let had = null; try { had = JSON.parse(await window.Neutralino.storage.getData("prefs")); } catch (e) {}

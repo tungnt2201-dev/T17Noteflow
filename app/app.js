@@ -1202,7 +1202,7 @@ Time=6/8
   window.NFApp = {
     S, $, esc, toast, ask, persist, schedule, undo, redo, insertAtCursor, editText, openSong, play, stop, setRange, barNo, staffBox, doExport, buildPdf, baseName, zoomToFit, zoomTo, titleOf, syncTransport,
     relayout() { if (tk && score && score.measures.length) layout(); },
-    get playing() { return playing; }, get score() { return score; }, get bars() { return measureEls; }, get lib() { return lib; }, get samples() { return Object.keys(SAMPLES); },
+    get playing() { return playing; }, get nextNote() { const q = queue.find(q => q.type === "on" && byId(q.id)?.closest("g.note")); return q ? q.id : null; }, get score() { return score; }, get bars() { return measureEls; }, get lib() { return lib; }, get samples() { return Object.keys(SAMPLES); },
     textChanged() { lastType = 0; record(false); textChanged(); }, markCaret, saveFile, openText, libSave, loadScript,
     hooks, setPractice(on) { if (practice === on) return; stop(); practice = on; this.relayout(); }, writtenPitch(id) { const get = () => { try { return (tk.getMIDIValuesForElement(id) || {}).pitch || 0; } catch (e) { return 0; } }; let p = get(); if (!p && !playing) { tk.renderToTimemap({}); p = get(); } return p; }, clampRange, drawRange,
     get ready() { return !!tk; }, get xml() { return xml; }, get libId() { return S.libId; }, setBpm(v) { S.bpm = v; $("bpm").value = v; persist(); }, removeSong: id => { lib = lib.filter(x => x.id !== id); if (S.libId === id) S.libId = null; libPersist(); libRender(); }
