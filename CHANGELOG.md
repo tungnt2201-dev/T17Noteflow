@@ -2,6 +2,15 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.2.0 (2026-12-29)
+- Practice screen redone to be understood at a glance: every button has a word under it, the state of click, repeat and note names is written on the buttons, and a short guide opens the first time (later with "Cách dùng").
+- Repeat: "Lặp đoạn" offers 2 or 4 bars from here, the whole song, or choosing the first and last bar by tapping the score. Tapping a bar outside the part turns the repeat off.
+- The saxophone stands upright beside the score, larger and with its outline, left and right hand named. The music is a little smaller to make room (A− / A+ in "Thêm").
+- At a rest the drawing shows the next note instead of an empty instrument.
+- New metronome sounds: wood block (standard), drum sticks, soft beep, chosen and heard in "Thêm".
+- Options are in a panel of their own, each with a line of explanation. Slow, medium and original speed in one tap.
+- The Windows exe is still 2.1.0.
+
 ## 2.1.1 (2026-12-29)
 - Android: a "Lưu" button in the top bar of Soạn. Before, saving was only inside the song list, while the empty library told you to press Lưu in the editor. "Lưu thành…" is now also in the ⋮ menu.
 - The Windows app already had the button and stays at 2.1.0.

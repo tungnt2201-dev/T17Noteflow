@@ -60,3 +60,10 @@ Tung ran 2.0.0 on a phone and reported stalls while playing, an unwanted note ke
 - Photos: sharpness and flat paper matter most. See the numbers per kind of photo.
 - The optional reader needs a web engine from 2021 or later and takes longer.
 - The exe is not signed, so SmartScreen asks at the first start.
+
+## 2.2.0, practice screen
+Tung found the practice screen hard to understand, asked for the saxophone to stand upright, smaller notes and another metronome sound.
+| Item | State |
+|---|---|
+| Named buttons, repeat by tapping two bars, options, guide, upright saxophone, next note at rests | done, tried in Chromium with Playwright on the Android build at 320 to 1366 pixels wide, portrait and landscape, light and dark |
+| Three metronome sounds | done, play without errors; **not judged by ear** |

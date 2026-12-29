@@ -12,20 +12,19 @@
   for (let m = 74; m <= 85; m++) G[m] = G[m - 12].map(([k, n]) => [("oct " + k).trim(), n]);
   const of = midi => (G[midi] || []).map(([k, note]) => ({ keys: k ? k.split(" ") : [], note: note || null }));
 
-  // our own drawing: [x, y, shape, label]
-  const K = { oct: [22, 62, "o", "8va"], X: [62, 34, "s", ""], 1: [62, 58, "p", "1"], bis: [80, 72, "t", ""], 2: [62, 86, "p", "2"], 3: [62, 114, "p", "3"], D: [98, 36, "w", "D"], Eb: [112, 56, "w", "Eb"], F: [98, 76, "w", "F"],
-    "G#": [92, 134, "w", "G♯"], "C#": [78, 152, "w", "C♯"], B: [104, 152, "w", "B"], Bb: [91, 170, "w", "B♭"], 4: [62, 206, "p", "1"], 5: [62, 234, "p", "2"], 6: [62, 262, "p", "3"], Fs: [84, 250, "t", "F♯"],
-    sE: [24, 186, "w", "E"], sC: [24, 206, "w", "C"], sBb: [24, 226, "w", "B♭"], hF: [24, 166, "w", "F♯"], Ebr: [50, 288, "w", "E♭"], C: [76, 288, "w", "C"] };
-  /* flat: the sax lying down, for a narrow strip under the score. hands: words for left and right hand */
-  function svg(keys, flat, hands) {
-    const on = new Set(keys), shape = (k, [x0, y0, s, l]) => {
-      const x = flat ? y0 - 10 : x0, y = flat ? 124 - x0 : y0, c = on.has(k) ? "fon" : "foff", t = l ? `<text x="${x}" y="${y + 3.4}" class="${on.has(k) ? "fton" : "ft"}">${l}</text>` : "", w = flat && s === "w" ? 9 : s === "o" ? 13 : 12;
-      if (s === "p") return `<circle class="${c}" cx="${x}" cy="${y}" r="11.5"/>${t}`; if (s === "t") return `<circle class="${c}" cx="${x}" cy="${y}" r="${l ? 8 : 5}"/>${t}`; if (s === "s") return `<ellipse class="${c}" cx="${x}" cy="${y}" rx="7" ry="6"/>`;
+  // our own drawing, the sax upright as it is held: [x, y, shape, label]
+  const K = { oct: [22, 66, "o", "8va"], X: [62, 36, "s", ""], 1: [62, 62, "p", "1"], bis: [81, 75, "t", ""], 2: [62, 89, "p", "2"], 3: [62, 116, "p", "3"], D: [98, 34, "w", "D"], Eb: [114, 54, "w", "E♭"], F: [98, 74, "w", "F"],
+    "G#": [94, 134, "w", "G♯"], "C#": [81, 153, "w", "C♯"], B: [107, 153, "w", "B"], Bb: [94, 172, "w", "B♭"], 4: [62, 206, "p", "1"], 5: [62, 233, "p", "2"], 6: [62, 260, "p", "3"], Fs: [85, 247, "t", "F♯"],
+    sE: [22, 184, "w", "E"], sC: [22, 204, "w", "C"], sBb: [22, 224, "w", "B♭"], hF: [22, 164, "w", "F♯"], Ebr: [44, 292, "w", "E♭"], C: [71, 292, "w", "C"] };
+  const BODY = '<path class="fneck" d="M16 32Q20 13 42 13Q62 13 62 30"/><path class="fmouth" d="M7 44L16 32"/><path class="fbody" d="M56 24L49 292Q49 338 90 338Q126 338 129 300L146 224Q126 230 106 224L104 294Q102 310 90 310Q78 310 77 294L68 24Z"/>';
+  /* hands: words for left and right hand */
+  function svg(keys, hands) {
+    const on = new Set(keys), shape = (k, [x, y, s, l]) => {
+      const c = on.has(k) ? "fon" : "foff", t = l ? `<text x="${x}" y="${y + 3.4}" class="${on.has(k) ? "fton" : "ft"}">${l}</text>` : "", w = s === "o" ? 14 : 12;
+      if (s === "p") return `<circle class="${c}" cx="${x}" cy="${y}" r="12"/>${t}`; if (s === "t") return `<circle class="${c}" cx="${x}" cy="${y}" r="${l ? 8 : 5}"/>${t}`; if (s === "s") return `<ellipse class="${c}" cx="${x}" cy="${y}" rx="7" ry="6"/>`;
       return `<rect class="${c}" x="${x - w}" y="${y - 8}" width="${w * 2}" height="16" rx="${s === "o" ? 8 : 6}"/>${t}`;
     };
-    const body = flat ? '<path class="fbody" d="M14 62H286"/><path class="fsep" d="M173 6V118"/>' : '<path class="fbody" d="M62 20V292"/><path class="fsep" d="M12 183H118"/>';
-    const side = hands ? flat ? `<text class="fh" x="106" y="122">${hands[0]}</text><text class="fh" x="238" y="122">${hands[1]}</text>` : `<text class="fh" x="96" y="14">${hands[0]}</text><text class="fh" x="96" y="200">${hands[1]}</text>` : "";
-    return `<svg class="nf-finger${flat ? " flat" : ""}" viewBox="${flat ? "0 0 300 126" : "0 0 132 304"}" role="img">${body}${Object.entries(K).map(([k, v]) => shape(k, v)).join("")}${side}</svg>`;
+    return `<svg class="nf-finger" viewBox="0 0 150 344" preserveAspectRatio="xMidYMin" role="img">${BODY}${Object.entries(K).map(([k, v]) => shape(k, v)).join("")}<text class="fh" x="118" y="108">${hands[0]}</text><text class="fh" x="118" y="208">${hands[1]}</text></svg>`;
   }
   return { of, svg, KEYS: Object.keys(K), LOW: 58, HIGH: 90 };
 });
