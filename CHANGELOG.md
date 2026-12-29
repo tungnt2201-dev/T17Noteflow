@@ -2,6 +2,10 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.1.1 (2026-12-29)
+- Android: a "Lưu" button in the top bar of Soạn. Before, saving was only inside the song list, while the empty library told you to press Lưu in the editor. "Lưu thành…" is now also in the ⋮ menu.
+- The Windows app already had the button and stays at 2.1.0.
+
 ## 2.1.0 (2026-12-28)
 - Playback no longer stalls on phones. Every different note of a song is worked out once in the background and then played like a short recording, instead of building some twenty audio nodes per note while playing. The song is prepared before Play is pressed, and notes are handed over up to 8 seconds ahead.
 - When Android stops the sound, playback resumes by itself, if needed with a new audio device, from the same bar.
