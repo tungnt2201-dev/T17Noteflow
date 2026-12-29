@@ -665,7 +665,7 @@
     return x.join("\n");
   }
 
-  const VERSION = "2.1.0";
+  const VERSION = "2.1.1";
   const api = { version: VERSION, SAX_RANGES, noteLabel, parse, toMusicXML, computeBreaks, parseKey, parseTime, keyFromFifths, tokenize, playOrder, midiOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NoteFlowCore = api;

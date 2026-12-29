@@ -6,7 +6,7 @@
   // and sets window.NFMobile, whose hooks are called from here
   const MOBILE = document.documentElement.classList.contains("mobile");
   const M = () => window.NFMobile || {};
-  const APP_VERSION = "2.1.0";
+  const APP_VERSION = "2.1.1";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
