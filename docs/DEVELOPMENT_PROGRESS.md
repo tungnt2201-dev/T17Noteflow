@@ -67,3 +67,9 @@ Tung found the practice screen hard to understand, asked for the saxophone to st
 |---|---|
 | Named buttons, repeat by tapping two bars, options, guide, upright saxophone, next note at rests | done, tried in Chromium with Playwright on the Android build at 320 to 1366 pixels wide, portrait and landscape, light and dark |
 | Three metronome sounds | done, play without errors; **not judged by ear** |
+
+## 2.3.0, realistic saxophone
+| Item | State |
+|---|---|
+| 3D model of our own (`scripts/sax`), rendered to `app/ui/sax.webp` and `sax-keys.webp` | done; the renderer measures the visible part of every key: 96.8 to 100 % |
+| Bar background after stopping, ⋮ menu in review | fixed, tried in Chromium with Playwright on the Android build |

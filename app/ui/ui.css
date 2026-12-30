@@ -137,6 +137,8 @@ button.main:disabled{opacity:.5}
   .nf-libhead h2{flex-basis:100%}.nf-libhead input{flex:1 1 100%;width:auto}.nf-libhead button{flex:1}.nf-set{gap:8px}.nf-set>span{flex-basis:100%}
   .nf-now{font-size:13px;min-height:24px;white-space:nowrap}.nf-now span{overflow:hidden;text-overflow:ellipsis}.nf-head>button.main{padding:0 12px}}
 
+.nf-dlg .nf-list button{display:block;width:100%;min-height:48px;margin-bottom:8px;padding:8px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--soft);color:var(--ink);text-align:left}
+
 /* ---------- practice ---------- */
 .nf-practice{background:var(--panel);border-top:1px solid var(--line);padding:8px 14px}
 .nf-pbody{display:flex;align-items:center;justify-content:space-between}
@@ -158,9 +160,10 @@ button.main:disabled{opacity:.5}
 #pages g.nf-at>g.staff>path{stroke:#2f7be0}
 :root[data-area=practice] .deskwrap{display:flex}:root[data-area=practice] .desk{flex:1;min-width:0}
 .nf-fing{flex:none;width:210px;background:var(--panel);border-left:1px solid var(--line);padding:10px;display:flex;flex-direction:column;align-items:center;text-align:center;box-sizing:border-box;min-height:0}.nf-fing div{flex:none;display:flex;flex-direction:column;align-items:center}.nf-fname b{font-size:26px;line-height:1.15}.nf-fing small{color:var(--muted);font-size:13px;line-height:1.3}.nf-ffoot{min-height:62px}.nf-fing button{min-height:44px;border:1px solid var(--edge);border-radius:9px;background:none;color:var(--ink);padding:0 9px;font-size:13px}
-.nf-finger{width:100%;flex:0 1 460px;min-height:0;margin:4px 0}.fbody{fill:var(--line);opacity:.5}.fneck{fill:none;stroke:var(--line);stroke-width:8;opacity:.9}.fmouth{stroke:var(--muted);stroke-width:9;stroke-linecap:round}.foff{fill:var(--panel);stroke:var(--muted);stroke-width:1.8}.fon{fill:var(--fill);stroke:var(--hot);stroke-width:1.4}
-.fh{font:500 11px system-ui,sans-serif;text-anchor:middle;fill:var(--muted)}.nf-fing.nf-rest .fon{opacity:.6}.nf-fing .nf-tag{white-space:nowrap;color:var(--hot)}
-.ft,.fton{font:600 9.5px system-ui,sans-serif;text-anchor:middle;fill:var(--muted)}.fton{fill:#fff}
+.nf-finger{width:100%;flex:0 1 460px;min-height:0;margin:4px 0}
+.fh{font:600 11px system-ui,sans-serif;text-anchor:middle;fill:var(--muted)}.fl{fill:#2a63e0}.fr{fill:#0f8a35}.nf-fing.nf-rest .fkey{opacity:.6}.nf-fing .nf-tag{white-space:nowrap;color:var(--hot)}
+.fkey{visibility:hidden}.on>.fkey{visibility:visible}.ft{font:700 10.5px system-ui,sans-serif;text-anchor:middle;fill:#3b2500}.fp{fill:#2b3a63}.fs{font-size:7.5px}.on>.ft{fill:#fff}
+:root[data-theme=dark] .fl{fill:#7fa8ff}:root[data-theme=dark] .fr{fill:#5fd68a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .fl{fill:#7fa8ff}:root:not([data-theme=light]) .fr{fill:#5fd68a}}
 .nf-count{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:120px;line-height:1;font-weight:700;text-align:center;color:#2f7be0;text-shadow:0 0 14px #fff;z-index:6;pointer-events:none}.nf-count small{display:block;font-size:24px}
 @media(max-width:1279px){.nf-pbody{flex-wrap:wrap;justify-content:center}.nf-where{flex:1 1 100%;padding:0 0 2px}.nf-chips{margin-left:14px}}
 @media(max-width:679px){.nf-practice{padding:2px 8px 8px}.nf-prow{flex:1 1 100%;justify-content:space-between}.nf-tempo{flex:2.9 1 0;min-width:0;margin-left:4px}.nf-lb{flex:1 1 0;min-width:0;width:auto}.nf-lb i{width:calc(100% - 4px);max-width:48px}.nf-playb{flex-grow:1.2}.nf-playb i{max-width:60px}.nf-lb>span,.nf-bpm>span{font-size:11.5px;letter-spacing:-.1px}.nf-bpm{flex:1 1 0;min-width:0}.nf-count{left:31%}.nf-chips{flex:1 1 100%;margin:8px 0 0}.nf-chip{flex:1 1 0;flex-direction:column;text-align:center;padding:5px 2px}.nf-chip .nf-i{margin:0 0 2px}.nf-chip b{font-size:13px}.nf-chip small{font-size:11.5px}

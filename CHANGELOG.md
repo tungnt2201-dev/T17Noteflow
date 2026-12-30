@@ -2,6 +2,12 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.3.0 (2026-12-30)
+- The saxophone of the practice screen looks like a real one: our own 3D model, golden, upright, same size as before. All 23 keys can be seen, none is hidden behind another. Pressed keys are blue for the left hand and green for the right.
+- Fixed: after stopping and choosing another bar, the light blue background stayed on the old bar.
+- Fixed: the buttons in the ⋮ menu of the scan review were plain grey.
+- The Windows exe is still 2.1.0.
+
 ## 2.2.0 (2026-12-29)
 - Practice screen redone to be understood at a glance: every button has a word under it, the state of click, repeat and note names is written on the buttons, and a short guide opens the first time (later with "Cách dùng").
 - Repeat: "Lặp đoạn" offers 2 or 4 bars from here, the whole song, or choosing the first and last bar by tapping the score. Tapping a bar outside the part turns the repeat off.
