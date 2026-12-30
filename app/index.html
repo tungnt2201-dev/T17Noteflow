@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="nf-version" content="2.1.0">
+<meta name="nf-version" content="2.3.0">
 <title>T17 NoteFlow Studio</title>
 <meta name="claude:search" content="A music notation editor demo: type notes as text (key, time signature, bars, durations) and it engraves a professional score on A4 pages. Choose where lines break by clicking a bar, or by a fixed number of bars or notes per line, play it back, and export PDF, SVG, PNG, MusicXML or MIDI. Looks like a desktop score editor with a text pane beside white sheet music pages.">
 <style>
@@ -166,10 +166,10 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
   if (!window.WebAssembly || !window.Promise) window.onload = function () { // older than Android 8 ever shipped
     document.body.innerHTML = '<p style="padding:24px;font-size:18px">Máy này đang dùng Android System WebView quá cũ. Hãy cập nhật "Android System WebView" và "Chrome" trong CH Play rồi mở lại NoteFlow.</p>';
   };
-  document.write('<link rel="stylesheet" href="mobile.css?v=2.1.0">');
+  document.write('<link rel="stylesheet" href="mobile.css?v=2.3.0">');
 }
 </script>
-<link rel="stylesheet" href="ui/ui.css?v=2.1.0">
+<link rel="stylesheet" href="ui/ui.css?v=2.3.0">
 </head>
 <body>
 <div class="app">
@@ -380,7 +380,7 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
   </main>
 
   <footer>
-    <span class="ver" id="ver" title="Phiên bản và ngày build">v2.1.0 · 28/12/2026</span>
+    <span class="ver" id="ver" title="Phiên bản và ngày build">v2.3.0 · 30/12/2026</span>
     <span>Giọng <b id="fKey">–</b></span>
     <span>Nhịp <b id="fTime">–</b></span>
     <span><b id="fBars">0</b> ô nhịp</span>
@@ -394,21 +394,21 @@ if (window.NFAndroid || /[?&]mobile\b/.test(location.search)) {
   <div class="row"><button id="dlgNo">Hủy</button><button id="dlgOk" class="ok">OK</button></div></div></div>
 <div class="ctx" id="ctx" hidden></div>
 
-<script src="ui/compat.js?v=2.1.0"></script>
-<script src="core.js?v=2.1.0"></script>
-<script src="score/score-model.js?v=2.1.0"></script>
-<script src="score/score-validator.js?v=2.1.0"></script>
-<script src="score/musicxml-importer.js?v=2.1.0"></script>
-<script src="score/review.js?v=2.1.0"></script>
-<script src="omr/decode.js?v=2.1.0"></script>
-<script src="ui/base.js?v=2.1.0"></script>
-<script src="ui/pdf.js?v=2.1.0"></script>
-<script src="ui/project-file.js?v=2.1.0"></script>
-<script src="ui/scan.js?v=2.1.0"></script>
-<script src="ui/review.js?v=2.1.0"></script>
-<script src="app.js?v=2.1.0"></script>
-<script src="mobile.js?v=2.1.0"></script>
-<script src="ui/practice.js?v=2.1.0"></script>
-<script src="ui/areas.js?v=2.1.0"></script>
+<script src="ui/compat.js?v=2.3.0"></script>
+<script src="core.js?v=2.3.0"></script>
+<script src="score/score-model.js?v=2.3.0"></script>
+<script src="score/score-validator.js?v=2.3.0"></script>
+<script src="score/musicxml-importer.js?v=2.3.0"></script>
+<script src="score/review.js?v=2.3.0"></script>
+<script src="omr/decode.js?v=2.3.0"></script>
+<script src="ui/base.js?v=2.3.0"></script>
+<script src="ui/pdf.js?v=2.3.0"></script>
+<script src="ui/project-file.js?v=2.3.0"></script>
+<script src="ui/scan.js?v=2.3.0"></script>
+<script src="ui/review.js?v=2.3.0"></script>
+<script src="app.js?v=2.3.0"></script>
+<script src="mobile.js?v=2.3.0"></script>
+<script src="ui/practice.js?v=2.3.0"></script>
+<script src="ui/areas.js?v=2.3.0"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   // and sets window.NFMobile, whose hooks are called from here
   const MOBILE = document.documentElement.classList.contains("mobile");
   const M = () => window.NFMobile || {};
-  const APP_VERSION = "2.1.0";
+  const APP_VERSION = "2.3.0";
   { // make a mixed-up (cached) install obvious instead of failing in strange ways
     const html = document.querySelector('meta[name="nf-version"]')?.content;
     if (html !== APP_VERSION || Core.version !== APP_VERSION) {
@@ -339,7 +339,7 @@ Time=6/8
   // Paper pages stay available as a view, and are always what gets exported and printed.
   let practice = false;
   const screenView = () => practice || (MOBILE && S.view !== "page");
-  const noteScale = () => practice ? S.practiceScale || 1.6 : S.noteScale;
+  const noteScale = () => practice ? S.practiceSize || 1.15 : S.noteScale;
   const PX = 820 / 2100; // screen px per page unit at zoom 1
   const deskPad = () => MOBILE ? 12 : 40;
   const SCREEN_MAX_H = 60000;
@@ -599,10 +599,27 @@ Time=6/8
     const ng = ac.createGain(); ng.gain.setValueAtTime(.12, t); ng.gain.exponentialRampToValueAtTime(.001, t + .03);
     ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start(t); ns.stop(t + .05);
   }
-  // metronome: a short woodblock, higher on the first beat of the bar
-  function click(t, strong) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(strong ? 1760 : 1175, t); o.frequency.exponentialRampToValueAtTime(strong ? 1100 : 760, t + .03);
-    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(strong ? .5 : .32, t + .002); g.gain.exponentialRampToValueAtTime(.0008, t + .07); o.connect(g); g.connect(master); o.start(t); o.stop(t + .09);
+  // Metronome: struck wood or sticks as a few quickly fading tones with a touch of noise, or a soft beep. [frequency, level, fade in seconds], first beat of the bar and the others.
+  const CLICKS = {
+    wood: { hit: .25, on: [[1080, 1, .034], [2760, .42, .013], [4650, .2, .006]], off: [[810, 1, .03], [2070, .38, .012], [3490, .18, .006]] },
+    stick: { hit: .55, on: [[2250, 1, .013], [3420, .7, .009], [5300, .45, .006]], off: [[1700, 1, .012], [2580, .65, .008], [4000, .4, .005]] },
+    beep: { hit: 0, soft: 1, on: [[1319, 1, .045]], off: [[880, 1, .045]] }
+  };
+  function clickBuf(ac, strong) {
+    const kind = CLICKS[S.clickSound] ? S.clickSound : "wood", kit = kitOf(ac), all = kit.clicks = kit.clicks || {}, key = kind + strong; if (all[key]) return all[key];
+    const C = CLICKS[kind], rate = ac.sampleRate, b = ac.createBuffer(1, Math.ceil(rate * .25), rate), d = b.getChannelData(0), noise = kit.noise.getChannelData(0), up = C.soft ? .006 : .0007; let top = 0;
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate; let v = C.hit * noise[i] * Math.exp(-t / .0022);
+      for (const [f, a, fade] of strong ? C.on : C.off) if (f < rate / 2) v += a * Math.exp(-t / fade) * Math.sin(2 * Math.PI * f * t);
+      d[i] = v * Math.min(1, t / up); top = Math.max(top, Math.abs(d[i]));
+    }
+    const lvl = (strong ? .8 : .58) * (C.soft ? .6 : 1) / top; for (let i = 0; i < d.length; i++) d[i] *= lvl; return all[key] = b;
+  }
+  function click(t, strong) { const s = ac.createBufferSource(); s.buffer = clickBuf(ac, strong); s.connect(master); s.start(t); }
+  // one bar of the chosen click, to hear it
+  function clickSample() {
+    if (playing) return; try { ensureAC(); ac.resume(); } catch (e) { return; }
+    newBus(); for (let i = 0; i < 4; i++) click(ac.currentTime + .08 + i * .5, !i); idleT = setTimeout(() => { if (!playing && ac) ac.suspend(); }, 4000);
   }
   const voice = (ac, master, t, f, dur) => S.sound === "piano" ? voicePiano(ac, master, t, f, dur) : voiceSax(ac, master, SAX[S.sound] || SAX.saxC, t, f, dur);
 
@@ -1202,9 +1219,9 @@ Time=6/8
   window.NFApp = {
     S, $, esc, toast, ask, persist, schedule, undo, redo, insertAtCursor, editText, openSong, play, stop, setRange, barNo, staffBox, doExport, buildPdf, baseName, zoomToFit, zoomTo, titleOf, syncTransport,
     relayout() { if (tk && score && score.measures.length) layout(); },
-    get playing() { return playing; }, get score() { return score; }, get bars() { return measureEls; }, get lib() { return lib; }, get samples() { return Object.keys(SAMPLES); },
+    get playing() { return playing; }, get nextNote() { const q = queue.find(q => q.type === "on" && byId(q.id)?.closest("g.note")); return q ? q.id : null; }, get score() { return score; }, get bars() { return measureEls; }, get lib() { return lib; }, get samples() { return Object.keys(SAMPLES); },
     textChanged() { lastType = 0; record(false); textChanged(); }, markCaret, saveFile, openText, libSave, loadScript,
-    hooks, setPractice(on) { if (practice === on) return; stop(); practice = on; this.relayout(); }, writtenPitch(id) { const get = () => { try { return (tk.getMIDIValuesForElement(id) || {}).pitch || 0; } catch (e) { return 0; } }; let p = get(); if (!p && !playing) { tk.renderToTimemap({}); p = get(); } return p; }, clampRange, drawRange,
+    clickSample, hooks, setPractice(on) { if (practice === on) return; stop(); practice = on; this.relayout(); }, writtenPitch(id) { const get = () => { try { return (tk.getMIDIValuesForElement(id) || {}).pitch || 0; } catch (e) { return 0; } }; let p = get(); if (!p && !playing) { tk.renderToTimemap({}); p = get(); } return p; }, clampRange, drawRange,
     get ready() { return !!tk; }, get xml() { return xml; }, get libId() { return S.libId; }, setBpm(v) { S.bpm = v; $("bpm").value = v; persist(); }, removeSong: id => { lib = lib.filter(x => x.id !== id); if (S.libId === id) S.libId = null; libPersist(); libRender(); }
   };
   boot().catch(e => { $("pages").innerHTML = `<div class="loading">Không khởi động được bộ khắc nhạc: ${esc(e.message)}</div>`; });

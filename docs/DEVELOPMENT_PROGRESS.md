@@ -50,8 +50,26 @@ Tung ran 2.0.0 on a phone and reported stalls while playing, an unwanted note ke
 | The signed APK | on an Android 10 emulator: update over 2.0.0, type on the system keyboard, insert a character from the row, play. Chromium 66, 74 and 83: draw, type, play |
 | Clearer controls | looked at in light and dark, portrait and landscape |
 
+## 2.1.1, Save button in the Android editor
+| Item | State |
+|---|---|
+| "Lưu" in the top bar of Soạn, "Lưu thành…" in the ⋮ menu | tried in Chromium with the files of the APK, 4 screen sizes: save, save again, reopen. **Not run on an emulator or a real phone** |
+
 ## Known limits
 - One line of music in treble clef. Chords keep the top note.
 - Photos: sharpness and flat paper matter most. See the numbers per kind of photo.
 - The optional reader needs a web engine from 2021 or later and takes longer.
 - The exe is not signed, so SmartScreen asks at the first start.
+
+## 2.2.0, practice screen
+Tung found the practice screen hard to understand, asked for the saxophone to stand upright, smaller notes and another metronome sound.
+| Item | State |
+|---|---|
+| Named buttons, repeat by tapping two bars, options, guide, upright saxophone, next note at rests | done, tried in Chromium with Playwright on the Android build at 320 to 1366 pixels wide, portrait and landscape, light and dark |
+| Three metronome sounds | done, play without errors; **not judged by ear** |
+
+## 2.3.0, realistic saxophone
+| Item | State |
+|---|---|
+| 3D model of our own (`scripts/sax`), rendered to `app/ui/sax.webp` and `sax-keys.webp` | done; the renderer measures the visible part of every key: 96.8 to 100 % |
+| Bar background after stopping, ⋮ menu in review | fixed, tried in Chromium with Playwright on the Android build |

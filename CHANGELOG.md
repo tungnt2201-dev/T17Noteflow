@@ -2,6 +2,25 @@
 
 The version is shown at the bottom left of the app (`vX.Y.Z · build date`).
 
+## 2.3.0 (2026-12-30)
+- The saxophone of the practice screen looks like a real one: our own 3D model, golden, upright, same size as before. All 23 keys can be seen, none is hidden behind another. Pressed keys are blue for the left hand and green for the right.
+- Fixed: after stopping and choosing another bar, the light blue background stayed on the old bar.
+- Fixed: the buttons in the ⋮ menu of the scan review were plain grey.
+- The Windows exe is still 2.1.0.
+
+## 2.2.0 (2026-12-29)
+- Practice screen redone to be understood at a glance: every button has a word under it, the state of click, repeat and note names is written on the buttons, and a short guide opens the first time (later with "Cách dùng").
+- Repeat: "Lặp đoạn" offers 2 or 4 bars from here, the whole song, or choosing the first and last bar by tapping the score. Tapping a bar outside the part turns the repeat off.
+- The saxophone stands upright beside the score, larger and with its outline, left and right hand named. The music is a little smaller to make room (A− / A+ in "Thêm").
+- At a rest the drawing shows the next note instead of an empty instrument.
+- New metronome sounds: wood block (standard), drum sticks, soft beep, chosen and heard in "Thêm".
+- Options are in a panel of their own, each with a line of explanation. Slow, medium and original speed in one tap.
+- The Windows exe is still 2.1.0.
+
+## 2.1.1 (2026-12-29)
+- Android: a "Lưu" button in the top bar of Soạn. Before, saving was only inside the song list, while the empty library told you to press Lưu in the editor. "Lưu thành…" is now also in the ⋮ menu.
+- The Windows app already had the button and stays at 2.1.0.
+
 ## 2.1.0 (2026-12-28)
 - Playback no longer stalls on phones. Every different note of a song is worked out once in the background and then played like a short recording, instead of building some twenty audio nodes per note while playing. The song is prepared before Play is pressed, and notes are handed over up to 8 seconds ahead.
 - When Android stops the sound, playback resumes by itself, if needed with a new audio device, from the same bar.

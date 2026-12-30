@@ -41,6 +41,7 @@ if (document.documentElement.classList.contains("mobile")) {
     <button class="m-title" id="mTitle" aria-label="Thông tin bài"><b></b><small></small></button>
     <button class="m-ib" id="mUndo" aria-label="Hoàn tác">${ICON.undo}</button>
     <button class="m-ib" id="mRedo" aria-label="Làm lại">${ICON.redo}</button>
+    <button class="m-ib m-save" id="mSave" title="Lưu bài vào thư viện của tôi">${ICON.save}<span>Lưu</span></button>
     <button class="m-ib m-edit" id="mEdit" aria-pressed="false">${ICON.edit}<span>Soạn</span></button>
     <button class="m-ib" id="mMore" aria-label="Thêm">${ICON.more}</button></div>`);
   const player = el(`<div class="m-player">
@@ -170,6 +171,7 @@ if (document.documentElement.classList.contains("mobile")) {
 
   $("tab-syntax").classList.add("on"); sheet("help", "Cú pháp", $("tab-syntax"));
   sheet("more", "NoteFlow Studio",
+    item("save", "Lưu thành…", "Cất thành một bài mới trong thư viện", () => { closeSheet(); $("libSaveAs").click(); }),
     item("info", "Thông tin bài", "Tên, giọng, nhịp, tempo", openInfo),
     item("page", "Trình bày bản nhạc", "Kiểu xem, cỡ nốt, ghi dưới nốt, khổ giấy", () => { syncView(); openSheet("look"); }),
     item("share", "Xuất và chia sẻ", "PDF, ảnh, MusicXML, MIDI", () => openSheet("export")),
@@ -179,6 +181,7 @@ if (document.documentElement.classList.contains("mobile")) {
 
   $("mSongs").onclick = () => { renderSongs(); openSheet("songs"); };
   $("mTitle").onclick = openInfo; $("mMore").onclick = () => openSheet("more"); $("mTune").onclick = () => openSheet("tune");
+  $("mSave").onclick = () => $("libSave").click();
   $("mUndo").onclick = A.undo; $("mRedo").onclick = A.redo;
   const mirror = (from, to) => { const f = () => $(to).disabled = $(from).disabled; new MutationObserver(f).observe($(from), { attributes: true }); f(); };
   mirror("btnUndo", "mUndo"); mirror("btnRedo", "mRedo");
